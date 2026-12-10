@@ -1,0 +1,10 @@
+.venv/
+.cache/
+runs/
+__pycache__/
+.ipynb_checkpoints/
+.env*
+*.safetensors
+*.pt
+*.pth
+*.mp4
