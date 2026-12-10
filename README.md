@@ -50,6 +50,10 @@ Object task 0 asks the robot to place an alphabet soup can in a basket. LeRobot 
 
 The default `k=5` executes five actions per prediction. Pass `--policy.n_action_steps=1` for the main paper's replanning setting. Use `--eval.n_episodes=2 --eval.batch_size=2` to check two initial states in parallel. Pin hardware, simulator version, checkpoint, random seed, camera size, batch size, and initial states across model comparisons.
 
+## Optional MiniWAM evaluation
+
+See [MiniWAM on LIBERO](docs/miniwam.md) for its separate environment, DINOv3 access, a pick-and-place smoke test, and the instruction-cache contract.
+
 ## Agent harness integration
 
 A future `harness/` directory can hold the RPent adapter. Its model-facing contract is two RGB cameras, an 8-dimensional robot state, and a language instruction. Use the checkpoint's saved processors for state normalization and action unnormalization. LIBERO requires a single 180-degree camera rotation. If the harness already rotates the images, pass those frames through. The policy outputs 7-dimensional relative end-effector and gripper actions.
