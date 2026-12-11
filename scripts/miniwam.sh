@@ -56,6 +56,7 @@ case "${1:-}" in
         task_id="${2:-0}"
         runs="$(realpath -m "${3:-runs/miniwam-smoke}")"
         trials="${4:-1}"
+        if [[ $# -ge 4 ]]; then shift 4; else shift "$#"; fi
         if [[ ! -s "$checkpoint/model.safetensors" || ! -s "$checkpoint/libero_instruction_features.pt" ]]; then
             printf 'Missing MiniWAM weights or instruction cache. Run the fetch command.\n' >&2
             exit 1
@@ -69,15 +70,20 @@ case "${1:-}" in
         export LIBERO_CONFIG_PATH="$source_dir/.libero"
         export MUJOCO_GL="${MUJOCO_GL:-egl}"
         export PYOPENGL_PLATFORM="$MUJOCO_GL"
+        export MINIWAM_ROOT="$source_dir"
         cd "$source_dir"
         if [[ -n "${MINIWAM_PYTHON:-}" ]]; then
             python_cmd=("$MINIWAM_PYTHON")
         else
             python_cmd=(conda run --no-capture-output -n miniwam python)
         fi
-        exec "${python_cmd[@]}" scripts/eval/eval_libero_miniwam.py \
+        evaluator=scripts/eval/eval_libero_miniwam.py
+        if [[ "${MINIWAM_PROFILE:-0}" == 1 || "${ACTION_FFN_QUANT:-none}" != none ]]; then
+            evaluator="$repo/scripts/profile_miniwam.py"
+        fi
+        exec "${python_cmd[@]}" "$evaluator" \
             --checkpoint "$checkpoint" --text_feature_cache "$checkpoint/libero_instruction_features.pt" \
-            --task_suite_name "$suite" --task_id "$task_id" --num_trials "$trials" --output_dir "$runs"
+            --task_suite_name "$suite" --task_id "$task_id" --num_trials "$trials" --output_dir "$runs" "$@"
         ;;
     *)
         printf 'Usage: %s fetch | encoder | env | eval [suite [task_id [output_dir [trials]]]]\n' "${0##*/}"

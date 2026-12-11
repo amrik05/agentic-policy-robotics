@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run one named configuration per invocation so cluster jobs can shard cleanly.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ $# -ne 7 ]]; then
+    printf 'Usage: %s {smolvla|miniwam} SUITE DENOISE_STEPS EXEC_STEPS {none|int8} TRIALS OUTPUT_DIR\n' "${0##*/}" >&2
+    exit 2
+fi
+policy="$1" suite="$2" steps="$3" k="$4" quant="$5" trials="$6" output="$(realpath -m "$7")"
+case "$policy" in smolvla|miniwam) ;; *) exit 2 ;; esac
+case "$quant" in none|int8) ;; *) exit 2 ;; esac
+for value in "$steps" "$k" "$trials"; do [[ "$value" =~ ^[1-9][0-9]*$ ]] || exit 2; done
+[[ "$policy" != miniwam || "$k" -le 16 ]] || exit 2
+[[ "$policy" != smolvla || "$k" -le 50 ]] || exit 2
+read -r -a tasks <<< "${TASK_IDS:-0 7}"
+for task in "${tasks[@]}"; do [[ "$task" =~ ^[0-9]$ ]] || exit 2; done
+[[ ${#tasks[@]} -gt 0 ]] || exit 2
+
+mkdir -p "$output"
+recipe="$policy $suite steps=$steps k=$k quant=$quant trials=$trials tasks=${tasks[*]}"
+if [[ -f "$output/recipe.txt" && "$(cat "$output/recipe.txt")" != "$recipe" ]]; then
+    printf 'Output already has a different recipe. Pick a fresh directory.\n' >&2
+    exit 2
+fi
+printf '%s\n' "$recipe" > "$output/recipe.txt"
+export ACTION_FFN_QUANT="$quant"
+export MINIWAM_PROFILE=1
+
+for task in "${tasks[@]}"; do
+    log="$output/task-$task.log"
+    if [[ "$policy" == smolvla ]]; then
+        if [[ -s "$output/task-$task/eval_info.json" ]] && grep -q '^SMOLVLA_PROFILE ' "$log"; then continue; fi
+        bash scripts/eval.sh "$suite" "$output/task-$task" \
+            "--env.task_ids=[$task]" "--policy.n_action_steps=$k" "--policy.num_steps=$steps" \
+            "--eval.n_episodes=$trials" --seed=0 > "$log" 2>&1
+    else
+        if [[ -s "$output/$suite/task_$task/summary.json" ]] && grep -q '^MINIWAM_PROFILE ' "$log"; then continue; fi
+        bash scripts/miniwam.sh eval "$suite" "$task" "$output" "$trials" \
+            --num_inference_steps "$steps" --replan_steps "$k" --seed 42 --env_seed 0 > "$log" 2>&1
+    fi
+done

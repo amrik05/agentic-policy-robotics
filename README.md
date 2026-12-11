@@ -54,6 +54,8 @@ The default `k=5` executes five actions per prediction. Pass `--policy.n_action_
 
 See [MiniWAM on LIBERO](docs/miniwam.md) for its separate environment, DINOv3 access, a pick-and-place smoke test, and the instruction-cache contract.
 
+See [Policy sweeps and training checks](docs/sweeps.md) for reduced denoising, weight-only INT8, and SmolVLA variant preparation.
+
 ## Agent harness integration
 
 A future `harness/` directory can hold the RPent adapter. Its model-facing contract is two RGB cameras, an 8-dimensional robot state, and a language instruction. Use the checkpoint's saved processors for state normalization and action unnormalization. LIBERO requires a single 180-degree camera rotation. If the harness already rotates the images, pass those frames through. The policy outputs 7-dimensional relative end-effector and gripper actions.

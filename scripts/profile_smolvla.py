@@ -16,6 +16,7 @@ import torch
 
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 from lerobot.scripts.lerobot_eval import main as run_eval
+from action_ffn_quant import quantize_action_ffns
 
 
 def main():
@@ -23,13 +24,17 @@ def main():
         raise SystemExit("CUDA unavailable. Check GPU access in your WSL shell.")
 
     durations_ms = []
+    quantization = None
     get_chunk = SmolVLAPolicy._get_action_chunk
 
     @wraps(get_chunk)
     def timed_get_chunk(policy, *args, **kwargs):
+        nonlocal quantization
         device = torch.device(policy.config.device)
         if device.type != "cuda":
             raise ValueError("Pass --policy.device=cuda for this profiler.")
+        if quantization is None:
+            quantization = quantize_action_ffns(policy.model.vlm_with_expert.lm_expert, "mlp")
         torch.cuda.synchronize(device)
         start = perf_counter()
         actions = get_chunk(policy, *args, **kwargs)
@@ -46,6 +51,7 @@ def main():
         "torch": torch.__version__,
         "torch_cuda": torch.version.cuda,
         "mujoco_gl": os.environ.get("MUJOCO_GL"),
+        "quantization": quantization,
         "prediction_count": len(durations_ms),
         "peak_torch_allocated_mib": torch.cuda.max_memory_allocated() / 2**20,
         "peak_torch_reserved_mib": torch.cuda.max_memory_reserved() / 2**20,
