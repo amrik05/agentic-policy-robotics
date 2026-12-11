@@ -5,12 +5,23 @@ import os
 import statistics
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 
 import torch
 
 from action_ffn_quant import quantize_action_ffns
+
+
+def save_rollout_atomically(save_video, rollout_dir, *args, **kwargs):
+    """Expose the recovery filename only after the video writer closes."""
+    videos = Path(rollout_dir)
+    with TemporaryDirectory(prefix=".writing-", dir=videos) as staging:
+        staged_video = Path(save_video(staging, *args, **kwargs))
+        final = staged_video.replace(videos / staged_video.name)
+    print(f"Published rollout MP4 at {final}", flush=True)
+    return str(final)
 
 
 def main():
@@ -21,6 +32,7 @@ def main():
     original_load = evaluator.load_policy
     original_process = evaluator.process_observation
     original_infer = evaluator.MiniWAM.infer
+    original_save = evaluator.save_rollout_video
     quantization = None
     start = None
     durations = []
@@ -43,10 +55,14 @@ def main():
         durations.append((perf_counter() - start) * 1000)
         return actions
 
+    def save_video(rollout_dir, *args, **kwargs):
+        return save_rollout_atomically(original_save, rollout_dir, *args, **kwargs)
+
     with (
         patch.object(evaluator, "load_policy", load_policy),
         patch.object(evaluator, "process_observation", process_observation),
         patch.object(evaluator.MiniWAM, "infer", infer),
+        patch.object(evaluator, "save_rollout_video", save_video),
     ):
         evaluator.main()
 

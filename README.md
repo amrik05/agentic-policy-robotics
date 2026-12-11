@@ -50,9 +50,11 @@ Object task 0 asks the robot to place an alphabet soup can in a basket. LeRobot 
 
 The default `k=5` executes five actions per prediction. Pass `--policy.n_action_steps=1` for the main paper's replanning setting. Use `--eval.n_episodes=2 --eval.batch_size=2` to check two initial states in parallel. Pin hardware, simulator version, checkpoint, random seed, camera size, batch size, and initial states across model comparisons.
 
-## Optional MiniWAM evaluation
+## MiniWAM quick start on Colab
 
-See [MiniWAM on LIBERO](docs/miniwam.md) for its separate environment, DINOv3 access, a pick-and-place smoke test, and the instruction-cache contract.
+Download the [MiniWAM Colab notebook](notebooks/miniwam_colab.ipynb) and upload it in Colab. Select an A100, grant the notebook access to the `GH_TOKEN` and `HF_TOKEN` secrets, then run setup and the smoke test. The full sweep compares 20 vs. 10 denoising steps on 30 matched starting states per setting and saves results to Drive.
+
+See [MiniWAM on LIBERO](docs/miniwam.md) for the shell commands, resuming after a runtime reset, and the instruction cache.
 
 See [Policy sweeps and training checks](docs/sweeps.md) for reduced denoising, weight-only INT8, and SmolVLA variant preparation.
 

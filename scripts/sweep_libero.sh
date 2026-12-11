@@ -30,13 +30,30 @@ export MINIWAM_PROFILE=1
 for task in "${tasks[@]}"; do
     log="$output/task-$task.log"
     if [[ "$policy" == smolvla ]]; then
-        if [[ -s "$output/task-$task/eval_info.json" ]] && grep -q '^SMOLVLA_PROFILE ' "$log"; then continue; fi
+        if [[ -s "$output/task-$task/eval_info.json" ]] && grep -q '^SMOLVLA_PROFILE ' "$log"; then
+            printf 'Task %s already complete.\n' "$task"
+            continue
+        fi
+        printf 'Running task %s. Log: %s\n' "$task" "$log"
         bash scripts/eval.sh "$suite" "$output/task-$task" \
             "--env.task_ids=[$task]" "--policy.n_action_steps=$k" "--policy.num_steps=$steps" \
             "--eval.n_episodes=$trials" --seed=0 > "$log" 2>&1
     else
-        if [[ -s "$output/$suite/task_$task/summary.json" ]] && grep -q '^MINIWAM_PROFILE ' "$log"; then continue; fi
+        summary="$output/$suite/task_$task/summary.json"
+        if [[ -s "$summary" ]] && grep -q '^MINIWAM_PROFILE ' "$log"; then
+            printf 'Task %s already complete.\n' "$task"
+            continue
+        fi
+        printf 'Running task %s. Log: %s\n' "$task" "$log"
         bash scripts/miniwam.sh eval "$suite" "$task" "$output" "$trials" \
             --num_inference_steps "$steps" --replan_steps "$k" --seed 42 --env_seed 0 > "$log" 2>&1
+        python3 - "$summary" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+data = json.loads(Path(sys.argv[1]).read_text())
+print(f"Task {data['task_id']}: {data['success_count']}/{data['num_trials']} successful")
+PY
     fi
 done
