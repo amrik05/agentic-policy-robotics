@@ -1,4 +1,4 @@
-# Efficient Policies for an Agentic Harness
+# Agentic Policy Robotics
 
 ECE 472 project. Can a smaller or faster manipulation policy preserve task success when RPent calls it in a loop? We evaluate SmolVLA and MiniWAM standalone on LIBERO before testing them in RPent.
 
@@ -24,7 +24,7 @@ sudo apt-get install -y libegl1 libgl1 libosmesa6 ffmpeg
 bash scripts/setup.sh
 ```
 
-In a Colab cell, clone the public repo with `!git clone https://github.com/amrik05/libero-smolvla.git`, then run `%cd /content/libero-smolvla` before setup.
+In a Colab cell, clone the public repo with `!git clone https://github.com/amrik05/agentic-policy-robotics.git /content/libero-smolvla`, then run `%cd /content/libero-smolvla` before setup. Keep the checkout path when resuming an existing run.
 
 Setup uses Python 3.12 and caches the pinned checkpoint, backbone, and simulator assets under `.cache/`. Evaluation can then run offline. The default PyTorch wheel comes from the LeRobot dependencies and must be compatible with the host NVIDIA driver.
 
