@@ -1,0 +1,11 @@
+# Confirmed owners only. GitHub requires write access for a code owner.
+# Add Aaditya to /data/, /eval/, /results/ after accepting the collaborator invite.
+# Add Yuvan to /harness/ after accepting the collaborator invite.
+/.github/ @amrik05
+/docs/ @amrik05
+/notebooks/ @amrik05
+/policies/ @amrik05
+/scripts/ @amrik05
+/sweeps/ @amrik05
+/train/ @amrik05
+/variants/ @amrik05

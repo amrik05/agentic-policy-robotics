@@ -1,0 +1,9 @@
+protocol: libero-object-v1
+policy: miniwam
+configurations:
+  - name: stock
+    denoising_steps: 20
+    quant: none
+  - name: half-steps
+    denoising_steps: 10
+    quant: none

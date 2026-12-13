@@ -1,6 +1,17 @@
-# LIBERO + SmolVLA
+# Efficient Policies for an Agentic Harness
 
-Headless simulation and evaluation for an ECE 472 robotics project. The runner evaluates the public 16-layer `lerobot/smolvla_libero` checkpoint.
+ECE 472 project. Can a smaller or faster manipulation policy preserve task success when RPent calls it in a loop? We evaluate SmolVLA and MiniWAM standalone on LIBERO before testing them in RPent.
+
+## Laptop pilot
+
+Two matched starts on LIBERO-Object with `k=10` on an RTX 3050 Ti. Speed is median prediction time.
+
+| Policy | Stock | Half-step |
+| --- | --- | --- |
+| SmolVLA | 1/2, 440 ms | 2/2, 264 ms |
+| MiniWAM | 2/2, 1,255 ms | 2/2, 715 ms |
+
+[Episode CSV](results/laptop-object-pilot.csv) · [Evaluation protocol](docs/protocol.md) · [Team and milestones](docs/team.md) · [Upstream pins](THIRD_PARTY.md)
 
 ## Headless setup on Linux or Colab
 
@@ -13,30 +24,7 @@ sudo apt-get install -y libegl1 libgl1 libosmesa6 ffmpeg
 bash scripts/setup.sh
 ```
 
-For a private Colab clone, add a GitHub token with read access to this repository to Colab Secrets as `GH_TOKEN` and grant the notebook access. Run this in a Python cell:
-
-```python
-import base64
-import os
-import subprocess
-
-from google.colab import userdata
-
-auth = base64.b64encode(f"x-access-token:{userdata.get('GH_TOKEN')}".encode()).decode()
-git_env = {
-    **os.environ,
-    "GIT_CONFIG_COUNT": "1",
-    "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
-    "GIT_CONFIG_VALUE_0": f"Authorization: Basic {auth}",
-}
-subprocess.run(
-    ["git", "clone", "https://github.com/amrik05/libero-smolvla.git", "/content/libero-smolvla"],
-    env=git_env,
-    check=True,
-)
-```
-
-Then run `%cd /content/libero-smolvla` in a Python cell. Use `%%bash` for the shell commands. Keep credentials out of notebook output and repository files.
+In a Colab cell, clone the public repo with `!git clone https://github.com/amrik05/libero-smolvla.git`, then run `%cd /content/libero-smolvla` before setup.
 
 Setup uses Python 3.12 and caches the pinned checkpoint, backbone, and simulator assets under `.cache/`. Evaluation can then run offline. The default PyTorch wheel comes from the LeRobot dependencies and must be compatible with the host NVIDIA driver.
 
@@ -52,7 +40,7 @@ The default `k=5` executes five actions per prediction. Pass `--policy.n_action_
 
 ## MiniWAM quick start on Colab
 
-Download the [MiniWAM Colab notebook](notebooks/miniwam_colab.ipynb) and upload it in Colab. Select an A100, grant the notebook access to the `GH_TOKEN` and `HF_TOKEN` secrets, then run setup and the smoke test. The full sweep compares 20 vs. 10 denoising steps on 30 matched starting states per setting and saves results to Drive.
+Download the [MiniWAM Colab notebook](notebooks/miniwam_colab.ipynb) and upload it in Colab. Select an A100, grant the notebook access to the `HF_TOKEN` secret, then run setup and the smoke test. The full sweep compares 20 vs. 10 denoising steps on 30 matched starting states per setting and saves results to Drive.
 
 See [MiniWAM on LIBERO](docs/miniwam.md) for the shell commands, resuming after a runtime reset, and the instruction cache.
 
@@ -60,6 +48,6 @@ See [Policy sweeps and training checks](docs/sweeps.md) for reduced denoising, w
 
 ## Agent harness integration
 
-A future `harness/` directory can hold the RPent adapter. Its model-facing contract is two RGB cameras, an 8-dimensional robot state, and a language instruction. Use the checkpoint's saved processors for state normalization and action unnormalization. LIBERO requires a single 180-degree camera rotation. If the harness already rotates the images, pass those frames through. The policy outputs 7-dimensional relative end-effector and gripper actions.
+The [harness folder](harness/) is the integration entry point. See the [shared policy contract](docs/contract.md). Its model-facing contract is two RGB cameras, an 8-dimensional robot state, and a language instruction. Use the checkpoint's saved processors for state normalization and action unnormalization. LIBERO requires a single 180-degree camera rotation. If the harness already rotates the images, pass those frames through. The policy outputs 7-dimensional relative end-effector and gripper actions.
 
 Upstream projects and model assets retain their licenses. See [LeRobot](https://github.com/huggingface/lerobot), [LIBERO](https://github.com/Lifelong-Robot-Learning/LIBERO), and the [released checkpoint](https://huggingface.co/lerobot/smolvla_libero).

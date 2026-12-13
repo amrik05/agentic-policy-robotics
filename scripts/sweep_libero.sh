@@ -17,13 +17,36 @@ read -r -a tasks <<< "${TASK_IDS:-0 7}"
 for task in "${tasks[@]}"; do [[ "$task" =~ ^[0-9]$ ]] || exit 2; done
 [[ ${#tasks[@]} -gt 0 ]] || exit 2
 
+env_seed="${EVAL_ENV_SEED:-0}"
+if [[ "$policy" == smolvla ]]; then
+    policy_seed="${EVAL_POLICY_SEED:-0}"
+    if [[ "$env_seed" != "$policy_seed" ]]; then
+        printf 'SmolVLA uses one shared seed. Set both seeds to the same value.\n' >&2
+        exit 2
+    fi
+else
+    policy_seed="${EVAL_POLICY_SEED:-42}"
+fi
+for seed in "$env_seed" "$policy_seed"; do [[ "$seed" =~ ^[0-9]+$ ]] || exit 2; done
+
 mkdir -p "$output"
 recipe="$policy $suite steps=$steps k=$k quant=$quant trials=$trials tasks=${tasks[*]}"
-if [[ -f "$output/recipe.txt" && "$(cat "$output/recipe.txt")" != "$recipe" ]]; then
+recorded_recipe="$recipe env_seed=$env_seed policy_seed=$policy_seed"
+if [[ -f "$output/recipe.txt" ]]; then
+    existing="$(cat "$output/recipe.txt")"
+    if [[ "$env_seed" == 0 && "$existing" == "$recipe" &&
+          ( ( "$policy" == smolvla && "$policy_seed" == 0 ) ||
+            ( "$policy" == miniwam && "$policy_seed" == 42 ) ) ]]; then
+        existing="$recorded_recipe"
+    fi
+else
+    existing="$recorded_recipe"
+fi
+if [[ "$existing" != "$recorded_recipe" ]]; then
     printf 'Output already has a different recipe. Pick a fresh directory.\n' >&2
     exit 2
 fi
-printf '%s\n' "$recipe" > "$output/recipe.txt"
+printf '%s\n' "$recorded_recipe" > "$output/recipe.txt"
 export ACTION_FFN_QUANT="$quant"
 export MINIWAM_PROFILE=1
 
@@ -37,7 +60,7 @@ for task in "${tasks[@]}"; do
         printf 'Running task %s. Log: %s\n' "$task" "$log"
         bash scripts/eval.sh "$suite" "$output/task-$task" \
             "--env.task_ids=[$task]" "--policy.n_action_steps=$k" "--policy.num_steps=$steps" \
-            "--eval.n_episodes=$trials" --seed=0 > "$log" 2>&1
+            "--eval.n_episodes=$trials" "--seed=$policy_seed" > "$log" 2>&1
     else
         summary="$output/$suite/task_$task/summary.json"
         if [[ -s "$summary" ]] && grep -q '^MINIWAM_PROFILE ' "$log"; then
@@ -46,7 +69,7 @@ for task in "${tasks[@]}"; do
         fi
         printf 'Running task %s. Log: %s\n' "$task" "$log"
         bash scripts/miniwam.sh eval "$suite" "$task" "$output" "$trials" \
-            --num_inference_steps "$steps" --replan_steps "$k" --seed 42 --env_seed 0 > "$log" 2>&1
+            --num_inference_steps "$steps" --replan_steps "$k" --seed "$policy_seed" --env_seed "$env_seed" > "$log" 2>&1
         python3 - "$summary" <<'PY'
 import json
 import sys

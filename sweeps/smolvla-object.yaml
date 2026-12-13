@@ -1,0 +1,9 @@
+protocol: libero-object-v1
+policy: smolvla
+configurations:
+  - name: stock
+    denoising_steps: 10
+    quant: none
+  - name: half-steps
+    denoising_steps: 5
+    quant: none

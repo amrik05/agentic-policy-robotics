@@ -3,7 +3,7 @@
 ## Colab quick start
 
 1. Download the [MiniWAM notebook](../notebooks/miniwam_colab.ipynb) from GitHub and upload it in Colab. Select **Runtime → Change runtime type → A100 GPU**.
-2. Under **Secrets**, add `GH_TOKEN` with read access to this private repo and `HF_TOKEN` from the Hugging Face account approved for [DINOv3 ViT-B/16](https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m). Enable notebook access for both secrets.
+2. Under **Secrets**, add `HF_TOKEN` from the Hugging Face account approved for [DINOv3 ViT-B/16](https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m). Enable notebook access for the secret.
 3. Run the setup cells, then run the **smoke** cell for one stock alphabet-soup episode. Run the **pilot** to time alphabet soup and milk at both settings before running the full sweep.
 
 The notebook mounts Drive and uses `MyDrive/ece472/miniwam-runs` for outputs. The code, weights, and environment live on the Colab VM. Results on Drive include per-task logs, simulator videos, trial progress, and an `episodes.csv` with the denoising settings and outcomes.

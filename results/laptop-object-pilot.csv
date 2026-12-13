@@ -1,0 +1,17 @@
+policy,denoising_steps,k,action_ffn_quant,suite,task_id,init_state_index,success,prediction_median_ms,profile_scope,peak_torch_allocated_mib,env_seed,policy_seed
+smolvla,10,10,none,libero_object,0,0,0,440.21259400005874,"both tasks, pooled predictions",911.90673828125,0,0
+smolvla,10,10,none,libero_object,7,0,1,440.21259400005874,"both tasks, pooled predictions",911.90673828125,0,0
+smolvla,8,10,none,libero_object,0,0,0,425.8148570000344,"both tasks, pooled predictions",911.90673828125,0,0
+smolvla,8,10,none,libero_object,7,0,1,425.8148570000344,"both tasks, pooled predictions",911.90673828125,0,0
+smolvla,5,10,none,libero_object,0,0,1,264.1386965000265,"both tasks, pooled predictions",911.90673828125,0,0
+smolvla,5,10,none,libero_object,7,0,1,264.1386965000265,"both tasks, pooled predictions",911.90673828125,0,0
+smolvla,10,10,int8,libero_object,0,0,1,594.2965130000175,"both tasks, pooled predictions",896.126953125,0,0
+smolvla,10,10,int8,libero_object,7,0,1,594.2965130000175,"both tasks, pooled predictions",896.126953125,0,0
+miniwam,20,10,none,libero_object,0,0,1,1218.119258999991,this task,859.66943359375,0,42
+miniwam,20,10,none,libero_object,7,0,1,1290.8924129999805,this task,859.66943359375,0,42
+miniwam,18,10,none,libero_object,0,0,1,1077.151339000011,this task,859.66943359375,0,42
+miniwam,18,10,none,libero_object,7,0,1,1114.5027105000054,this task,859.66943359375,0,42
+miniwam,10,10,none,libero_object,0,0,1,732.1222010000383,this task,859.66943359375,0,42
+miniwam,10,10,none,libero_object,7,0,1,698.671804499952,this task,859.66943359375,0,42
+miniwam,20,10,int8,libero_object,0,0,1,1302.651878000006,this task,812.24755859375,0,42
+miniwam,20,10,int8,libero_object,7,0,1,1211.2248839999893,this task,812.24755859375,0,42

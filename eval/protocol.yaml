@@ -1,0 +1,9 @@
+version: libero-object-v1
+suite: libero_object
+task_ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+trials: 3
+k: 10
+seeds:
+  env: 0
+  smolvla: 0
+  miniwam: 42
