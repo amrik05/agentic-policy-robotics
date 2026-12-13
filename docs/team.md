@@ -8,6 +8,8 @@
 | `policies/`, `sweeps/` | Amrik | Coordinate contract changes with Yuvan and evaluation settings with Aaditya |
 | `docs/` | Amrik | Coordinate protocol changes with Aaditya before merging |
 
+Create the `data/`, `train/`, and `variants/` directories as their first implementations land. The current [training and variant commands](sweeps.md) run from `scripts/`.
+
 Open a branch and PR for changes. Include the command and the result of a smoke check for changed runners. For cross-folder changes, request review from the affected owners.
 
 ## Dec 14–16 milestones

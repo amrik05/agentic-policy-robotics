@@ -13,15 +13,13 @@ export LIBERO_CONFIG_PATH="$PWD/.cache/libero-config"
 export MUJOCO_GL="${MUJOCO_GL:-egl}"
 export PYOPENGL_PLATFORM="$MUJOCO_GL"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
-"$venv/bin/python" scripts/configure_libero.py "${LIBERO_ASSETS_PATH:-$PWD/.cache/libero-assets}"
-if [[ -r /usr/lib/wsl/lib/libcuda.so.1 ]]; then
-    shopt -s nullglob
-    wsl_compilers=(/usr/lib/wsl/drivers/*/libnvidia-ptxjitcompiler.so.1)
-    if [[ ${#wsl_compilers[@]} == 1 ]]; then
-        driver_dir="${wsl_compilers[0]%/*}"
-        export LD_LIBRARY_PATH="/usr/lib/wsl/lib:$driver_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-    fi
+if [[ ! -x "$venv/bin/python" || ! -s "$checkpoint/model.safetensors" ]]; then
+    printf 'Missing SmolVLA environment or checkpoint. Run bash scripts/setup.sh first.\n' >&2
+    exit 1
 fi
+source scripts/cuda.sh
+configure_wsl_cuda
+"$venv/bin/python" scripts/configure_libero.py "${LIBERO_ASSETS_PATH:-$PWD/.cache/libero-assets}"
 
 exec "$venv/bin/python" scripts/profile_smolvla.py \
     --policy.path="$checkpoint" --policy.device=cuda --policy.use_amp=false \

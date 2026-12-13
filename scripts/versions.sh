@@ -1,5 +1,4 @@
 # Public artifacts used by the headless runner.
-LEROBOT_COMMIT=410c095eacc0011d998a73383eb94abed2715af0
 POLICY_REPO=lerobot/smolvla_libero
 POLICY_REVISION=1611e7bf8e0769ca05e39c7604fdee32a96dd82d
 POLICY_SHA256=9a9f6413e42c0f332fccbce9a0dc796af2790f82cf002f791cdbf7e01e1afca8

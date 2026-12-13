@@ -1,6 +1,6 @@
 # Third-party dependencies
 
-The runners download upstream artifacts. [versions.sh](scripts/versions.sh) holds the pins and checkpoint digests used by setup.
+The runners download upstream artifacts. [requirements.txt](requirements.txt) pins the SmolVLA Python dependencies. [versions.sh](scripts/versions.sh) pins the downloaded assets and their checkpoint digests.
 
 | Dependency | Revision used |
 | --- | --- |

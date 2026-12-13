@@ -1,0 +1,7 @@
+# Python 3.12. Install the CUDA wheels with scripts/setup.sh.
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+lerobot[libero,smolvla] @ git+https://github.com/huggingface/lerobot.git@410c095eacc0011d998a73383eb94abed2715af0
+hf-libero==0.1.5
+mujoco==3.3.2
+PyYAML==6.0.3
