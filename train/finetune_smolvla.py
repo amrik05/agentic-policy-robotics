@@ -74,6 +74,9 @@ def main():
                 batch_cache = batch
             batch = batch_cache
         optimizer = positional[0]
+        # LeRobot advances its scheduler on microbatches by default. Match the
+        # experiment's warmup and decay units to accumulated optimizer updates.
+        kwargs["lr_scheduler"].step_with_optimizer = True
         lr = optimizer.param_groups[0]["lr"]
         tracker, details = original_update(metrics, policy, batch, *positional, **kwargs)
         losses = {"total": tracker.loss.val}
@@ -88,7 +91,12 @@ def main():
     if args.resume:
         saved = json.loads((args.resume / "schedule.json").read_text())
         start_step = saved.pop("step")
-        saved.pop("microstep")
+        microstep = saved.pop("microstep")
+        state_dir = args.resume.parent / "training_state"
+        trainer_step = json.loads((state_dir / "training_step.json").read_text())["step"]
+        scheduler_step = json.loads((state_dir / "scheduler_state.json").read_text())["last_epoch"]
+        if trainer_step != microstep or microstep != start_step * grad_accum or scheduler_step != start_step:
+            parser.error("Checkpoint trainer, scheduler, and optimizer update counts disagree")
         if saved != record:
             parser.error("Resume requires the same schedule and source commit")
         flags = [f"--config_path={args.resume / 'train_config.json'}", "--resume=true",
