@@ -89,11 +89,12 @@ def main():
         "git_commit": code_revision(),
         "overfit_one_batch": args.overfit_one_batch,
     }
+    schedule_updates = 5000
     config["training"].update(
         output_dir=str(args.output.resolve()), max_steps=args.steps,
         per_device_batch_size=args.batch, global_batch_size=args.global_batch,
         gradient_accumulation_steps=args.global_batch // args.batch, learning_rate=5e-5,
-        warmup_ratio=250 / args.steps, lr_scheduler_type="cosine", seed=42, mixed_precision="bf16",
+        warmup_ratio=250 / schedule_updates, lr_scheduler_type="cosine", seed=42, mixed_precision="bf16",
         save_interval=args.save_every,
     )
     config.setdefault("logging", {})["use_wandb"] = False
@@ -102,10 +103,15 @@ def main():
         resume_metadata = json.loads((args.resume / "metadata.json").read_text())
         start_step = resume_metadata["global_step"]
         saved = yaml.safe_load((args.resume / "config.yaml").read_text())
+        # Smoke runs can extend the stop point and save cadence. The learning
+        # rate still follows the same full-run schedule after the restart.
+        resumed_training = saved["training"] | {
+            "max_steps": args.steps, "save_interval": args.save_every,
+        }
         if (saved["model"]["action_scheduler"] != action
                 or saved.get("post_training") != config["post_training"]
                 or saved["data"]["features_root"] != args.features
-                or saved["training"] != config["training"]):
+                or resumed_training != config["training"]):
             parser.error("Resume requires the same schedule, source commit, and training settings")
 
     run_metrics = TrainingMetrics(args.output, start_step, "miniwam", {
@@ -127,8 +133,8 @@ def main():
     def record_update(optimizer, _args, _kwargs):
         run_metrics.log_update(lr=optimizer.param_groups[0]["lr"], grad_norm=grad_norm)
 
-    def make_lr_scheduler(optimizer, total_steps, cfg):
-        scheduler = original_lr_scheduler(optimizer, total_steps, cfg)
+    def make_lr_scheduler(optimizer, _total_steps, cfg):
+        scheduler = original_lr_scheduler(optimizer, schedule_updates, cfg)
         optimizer.register_step_post_hook(record_update)
         return scheduler
 
