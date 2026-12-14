@@ -27,7 +27,8 @@ class TrainingMetrics:
         }
 
     def _write(self, row):
-        # The upstream trainer owns directory creation and rejects accidental reuse.
+        # LeRobot validates the path at startup but may create it only at the first save.
+        self.output.mkdir(parents=True, exist_ok=True)
         with (self.output / "training_metrics.jsonl").open("a") as handle:
             handle.write(json.dumps(row, allow_nan=False) + "\n")
 
