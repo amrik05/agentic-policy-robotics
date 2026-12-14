@@ -13,6 +13,10 @@ export LIBERO_CONFIG_PATH="$PWD/.cache/libero-config"
 export MUJOCO_GL="${MUJOCO_GL:-egl}"
 export PYOPENGL_PLATFORM="$MUJOCO_GL"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
+rename_map="${SMOLVLA_RENAME_MAP:-}"
+if [[ -z "$rename_map" ]]; then
+    rename_map='{"observation.images.image":"observation.images.camera1","observation.images.image2":"observation.images.camera2"}'
+fi
 if [[ ! -x "$venv/bin/python" || ! -s "$checkpoint/model.safetensors" ]]; then
     printf 'Missing SmolVLA environment or checkpoint. Run bash scripts/setup.sh first.\n' >&2
     exit 1
@@ -26,5 +30,5 @@ exec "$venv/bin/python" scripts/profile_smolvla.py \
     --policy.n_action_steps=5 --policy.num_steps=10 \
     --env.type=libero --env.task="$suite" --env.control_mode=relative --env.init_states=true \
     --env.observation_height=256 --env.observation_width=256 --env.max_parallel_tasks=1 \
-    '--rename_map={"observation.images.image":"observation.images.camera1","observation.images.image2":"observation.images.camera2"}' \
+    "--rename_map=$rename_map" \
     --eval.batch_size=1 --eval.n_episodes=1 --seed=1000 --output_dir="$output" "$@"

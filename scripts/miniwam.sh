@@ -51,13 +51,15 @@ case "${1:-}" in
         ;;
     eval)
         check_code
+        checkpoint="$(realpath -m "${MINIWAM_CHECKPOINT:-$checkpoint}")"
+        text_cache="$(realpath -m "${MINIWAM_TEXT_FEATURE_CACHE:-$checkpoint/libero_instruction_features.pt}")"
         shift
         suite="${1:-libero_object}"
         task_id="${2:-0}"
         runs="$(realpath -m "${3:-runs/miniwam-smoke}")"
         trials="${4:-1}"
         if [[ $# -ge 4 ]]; then shift 4; else shift "$#"; fi
-        if [[ ! -s "$checkpoint/model.safetensors" || ! -s "$checkpoint/libero_instruction_features.pt" ]]; then
+        if [[ ! -s "$checkpoint/model.safetensors" || ! -s "$text_cache" ]]; then
             printf 'Missing MiniWAM weights or instruction cache. Run the fetch command.\n' >&2
             exit 1
         fi
@@ -78,11 +80,11 @@ case "${1:-}" in
             python_cmd=(conda run --no-capture-output -n miniwam python)
         fi
         evaluator=scripts/eval/eval_libero_miniwam.py
-        if [[ "${MINIWAM_PROFILE:-0}" == 1 || "${ACTION_FFN_QUANT:-none}" != none ]]; then
+        if [[ -n "${MINIWAM_CHECKPOINT:-}" || "${MINIWAM_PROFILE:-0}" == 1 || "${ACTION_FFN_QUANT:-none}" != none ]]; then
             evaluator="$repo/scripts/profile_miniwam.py"
         fi
         exec "${python_cmd[@]}" "$evaluator" \
-            --checkpoint "$checkpoint" --text_feature_cache "$checkpoint/libero_instruction_features.pt" \
+            --checkpoint "$checkpoint" --text_feature_cache "$text_cache" \
             --task_suite_name "$suite" --task_id "$task_id" --num_trials "$trials" --output_dir "$runs" "$@"
         ;;
     *)

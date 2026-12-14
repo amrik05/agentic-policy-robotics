@@ -1,0 +1,124 @@
+"""Warm-start LeRobot SmolVLA with a repo-local training-time schedule patch."""
+
+import argparse
+import json
+import os
+import sys
+from copy import copy
+from dataclasses import asdict
+from pathlib import Path
+from time import perf_counter
+from unittest.mock import patch
+
+from train.finetune_miniwam import code_revision
+from train.schedule_shift import smolvla_schedule
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("schedule", choices=("control", "shift5", "shift8"))
+    parser.add_argument("--parent", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--dataset-root", type=Path)
+    parser.add_argument("--steps", type=int, default=10000)
+    parser.add_argument("--batch", type=int, default=8)
+    parser.add_argument("--global-batch", type=int, default=64)
+    parser.add_argument("--save-every", type=int, default=2000)
+    parser.add_argument("--resume", type=Path, help="Path to a checkpoint's pretrained_model directory")
+    parser.add_argument("--overfit-one-batch", action="store_true")
+    args = parser.parse_args()
+    if min(args.steps, args.batch, args.global_batch, args.save_every) <= 0 or args.global_batch % args.batch:
+        parser.error("Use positive counts and a microbatch that divides the global batch")
+    if int(os.environ.get("WORLD_SIZE", "1")) != 1:
+        parser.error("This launcher is for single-GPU jobs")
+    if args.overfit_one_batch and args.resume:
+        parser.error("Use the normal data stream for the resume smoke")
+
+    from lerobot.policies.smolvla.modeling_smolvla import VLAFlowMatching
+    from lerobot.scripts import lerobot_train
+
+    schedule = smolvla_schedule(args.schedule)
+    grad_accum = args.global_batch // args.batch
+    record = {
+        **asdict(schedule), "schedule": args.schedule,
+        "parent": "HuggingFaceVLA/smolvla_libero@6721902bc4d61e50a3bfdb11dfb4cb626f05d102",
+        "git_commit": code_revision(), "learning_rate": 3e-5,
+        "overfit_one_batch": args.overfit_one_batch,
+        "microbatch": args.batch, "global_batch": args.global_batch,
+        "gradient_accumulation": grad_accum,
+    }
+    original_save = lerobot_train.save_checkpoint
+    original_update = lerobot_train.update_policy
+    original_optimizer = lerobot_train.make_optimizer_and_scheduler
+    batch_cache = None
+
+    def save_checkpoint(**kwargs):
+        original_save(**kwargs)
+        destination = kwargs["checkpoint_dir"] / "pretrained_model" / "schedule.json"
+        microstep = kwargs["step"]
+        destination.write_text(json.dumps({
+            **record, "step": microstep // grad_accum, "microstep": microstep,
+        }, indent=2) + "\n")
+
+    def make_optimizer_and_scheduler(config, policy):
+        # LeRobot counts data-loader microsteps. LR advances on optimizer updates.
+        scheduler_config = copy(config)
+        scheduler_config.steps = 10000
+        return original_optimizer(scheduler_config, policy)
+
+    def update_policy(metrics, policy, batch, *positional, **kwargs):
+        nonlocal batch_cache
+        if args.overfit_one_batch:
+            if batch_cache is None:
+                batch_cache = batch
+            batch = batch_cache
+        return original_update(metrics, policy, batch, *positional, **kwargs)
+
+    start_step = 0
+    if args.resume:
+        saved = json.loads((args.resume / "schedule.json").read_text())
+        start_step = saved.pop("step")
+        saved.pop("microstep")
+        if saved != record:
+            parser.error("Resume requires the same schedule and source commit")
+        flags = [f"--config_path={args.resume / 'train_config.json'}", "--resume=true",
+                 f"--output_dir={args.output}", f"--steps={args.steps * grad_accum}",
+                 f"--save_freq={args.save_every * grad_accum}"]
+    else:
+        if not (args.parent / "model.safetensors").is_file():
+            parser.error("Expected the released HuggingFaceVLA SmolVLA checkpoint directory")
+        flags = [
+            f"--policy.path={args.parent}", f"--output_dir={args.output}",
+            "--dataset.repo_id=lerobot/libero",
+            "--dataset.revision=a1aaacb7f6cd6ee5fb43120f673cebb0cfea7dd4",
+            "--dataset.video_backend=pyav", "--policy.device=cuda",
+            "--policy.freeze_vision_encoder=true", "--policy.train_expert_only=true",
+            "--policy.train_state_proj=true", "--policy.push_to_hub=false",
+            "--policy.optimizer_lr=3e-5", "--policy.scheduler_warmup_steps=500",
+            "--policy.scheduler_decay_steps=10000", "--accelerator.mixed_precision=bf16",
+            f"--batch_size={args.batch}",
+            f"--accelerator.gradient_accumulation.steps={grad_accum}",
+            "--seed=42", f"--steps={args.steps * grad_accum}", f"--log_freq={10 * grad_accum}",
+            f"--save_freq={args.save_every * grad_accum}", "--env_eval_freq=0",
+        ]
+        if args.dataset_root:
+            flags.append(f"--dataset.root={args.dataset_root}")
+
+    started = perf_counter()
+    with (patch.object(sys, "argv", [sys.argv[0], *flags]),
+          patch.object(VLAFlowMatching, "sample_time", schedule.smolvla_sampler()),
+          patch.object(lerobot_train, "make_optimizer_and_scheduler", make_optimizer_and_scheduler),
+          patch.object(lerobot_train, "save_checkpoint", save_checkpoint),
+          patch.object(lerobot_train, "update_policy", update_policy)):
+        lerobot_train.main()
+    final_checkpoint = args.output / "checkpoints/last/pretrained_model/schedule.json"
+    end_step = json.loads(final_checkpoint.read_text())["step"]
+    seconds = perf_counter() - started
+    timing = {"start_update": start_step, "end_update": end_step, "wall_seconds": seconds,
+              "updates_per_second": (end_step - start_step) / seconds}
+    (args.output / "throughput.json").write_text(json.dumps(timing, indent=2) + "\n")
+    print(json.dumps(timing))
+
+
+if __name__ == "__main__":
+    main()

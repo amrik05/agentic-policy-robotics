@@ -40,6 +40,11 @@ def main():
     def load_policy(*args, **kwargs):
         nonlocal quantization
         policy = original_load(*args, **kwargs)
+        if "inference_shift" in policy.config["model"]["action_scheduler"]:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from train.schedule_shift import configure_miniwam_inference
+
+            configure_miniwam_inference(policy.model, policy.config)
         quantization = quantize_action_ffns(policy.model.action_dit, "ffn")
         return policy
 

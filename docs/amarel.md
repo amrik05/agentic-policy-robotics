@@ -30,3 +30,5 @@ sbatch --output="$project/logs/%x-%j.log" \
 Check `squeue -u "$USER"` while jobs run. Use `sacct -j JOB_ID --format=JobID,State,ExitCode,Elapsed,NodeList` afterward. A completed smoke should produce `eval_info.json` and a CUDA profile with three action predictions. The short episode checks the runtime and rendering. Use a fresh output directory if rerunning with different settings.
 
 Stage training data in scratch after the training recipe is known. Use the same dataset revision, update budget, and random seeds for the stock control and candidate post-training jobs. Submit them after the smoke and review their first batch before scaling up.
+
+See the [high-noise training recipe](high-noise.md) for the two policy launchers and the five-job generator.
