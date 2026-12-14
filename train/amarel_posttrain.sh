@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 model="${1:?Pass model}" schedule="${2:?Pass schedule}" output="${3:?Pass output directory}"
 printf 'job=%s node=%s GPU=%s output=%s\n' "${SLURM_JOB_ID:-local}" "$(hostname)" "${CUDA_VISIBLE_DEVICES:-unset}" "$output"
 nvidia-smi
+export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-8}"
 resume=()
 case "$model" in
     smolvla)
@@ -16,6 +17,7 @@ case "$model" in
             --output "$output" --batch "${SMOLVLA_MICROBATCH:-8}" "${resume[@]}"
         ;;
     miniwam)
+        if [[ -n "${MINIWAM_HUB_CACHE:-}" ]]; then export HF_HUB_CACHE="$MINIWAM_HUB_CACHE"; fi
         last="$output/latest"
         if [[ -f "$last/config.yaml" ]]; then resume=(--resume "$last"); fi
         exec "${MINIWAM_PYTHON:?Set MINIWAM_PYTHON}" -m train.finetune_miniwam "$schedule" \
