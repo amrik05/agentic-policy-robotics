@@ -11,6 +11,7 @@ from time import perf_counter
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import numpy as np
 import torch
 import yaml
 
@@ -48,7 +49,9 @@ def main():
         parser.error("Use the normal data stream for the resume smoke")
 
     sys.path.insert(0, str(args.upstream.resolve()))
+    from miniwam.checkpointing import _statistics_from_json
     from miniwam.protocol import resolve_miniwam_protocol
+    from miniwam.statistics import load_statistics_mapping
 
     spec = importlib.util.spec_from_file_location("miniwam_upstream_train", args.upstream / "scripts/train.py")
     trainer = importlib.util.module_from_spec(spec)
@@ -56,6 +59,22 @@ def main():
     parent = yaml.safe_load((args.parent / "config.yaml").read_text())
     if parent["stage"] != 2:
         parser.error("Expected a released Stage-2 LIBERO checkpoint")
+    released_stats = _statistics_from_json(json.loads((args.parent / "statistics.json").read_text()))
+    normalization_fields = {
+        "action": ("normalization", "min", "max", "constant_mask"),
+        "proprio": ("normalization", "min", "max", "constant_mask", "clip", "representation", "coordinate_frame"),
+    }
+    for root in args.features.split(","):
+        extracted_stats = load_statistics_mapping(Path(root.strip()) / "dataset_statistics.pkl")
+        for dataset, stats in extracted_stats.items():
+            expected = released_stats[dataset]
+            if stats["absolute_action_mask"] != expected["absolute_action_mask"]:
+                parser.error(f"Action convention for {dataset} must match the released parent")
+            for branch, fields in normalization_fields.items():
+                for field in fields:
+                    if not np.array_equal(stats[branch][field], expected[branch][field]):
+                        parser.error(f"{dataset} {branch}.{field} must match the released parent")
+
     config, runtime = resolve_miniwam_protocol(parent)
     action = config["model"]["action_scheduler"]
     world = config["model"]["world_scheduler"]
