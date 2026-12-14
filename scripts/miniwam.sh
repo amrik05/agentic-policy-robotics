@@ -13,7 +13,13 @@ if [[ -z "${HF_CLI:-}" && -x "$repo/.venv/bin/hf" ]]; then
 fi
 
 check_code() {
-    if [[ "$(git -C "$source_dir" rev-parse HEAD 2>/dev/null || true)" != "$MINIWAM_COMMIT" ]]; then
+    local revision
+    if [[ ! -e "$source_dir/.git" && -f "$source_dir/SOURCE_COMMIT" ]]; then
+        revision="$(cat "$source_dir/SOURCE_COMMIT")"
+    else
+        revision="$(git -C "$source_dir" rev-parse HEAD 2>/dev/null || true)"
+    fi
+    if [[ "$revision" != "$MINIWAM_COMMIT" ]]; then
         printf 'Expected MiniWAM %s at %s. Run the fetch command.\n' "$MINIWAM_COMMIT" "$source_dir" >&2
         exit 1
     fi
