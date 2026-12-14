@@ -11,8 +11,10 @@ from time import perf_counter
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import torch
 import yaml
 
+from train.metrics import TrainingMetrics
 from train.schedule_shift import configure_miniwam_inference, miniwam_train_shift
 
 
@@ -87,12 +89,37 @@ def main():
                 or saved["training"] != config["training"]):
             parser.error("Resume requires the same schedule, source commit, and training settings")
 
+    run_metrics = TrainingMetrics(args.output, start_step, "miniwam", {
+        **config["post_training"], "training": config["training"], "action_scheduler": action,
+    })
+    grad_norm = None
+    original_clip = torch.nn.utils.clip_grad_norm_
+    original_lr_scheduler = trainer.get_lr_scheduler
+
+    def observe_losses(_model, _inputs, result):
+        _, losses = result
+        run_metrics.observe(losses)
+
+    def clip_grad_norm(*clip_args, **kwargs):
+        nonlocal grad_norm
+        grad_norm = original_clip(*clip_args, **kwargs)
+        return grad_norm
+
+    def record_update(optimizer, _args, _kwargs):
+        run_metrics.log_update(lr=optimizer.param_groups[0]["lr"], grad_norm=grad_norm)
+
+    def make_lr_scheduler(optimizer, total_steps, cfg):
+        scheduler = original_lr_scheduler(optimizer, total_steps, cfg)
+        optimizer.register_step_post_hook(record_update)
+        return scheduler
+
     def load_stage2(model, checkpoint, _policy_init, _protocol):
         if checkpoint.config["stage"] != 2:
             raise ValueError("Expected Stage-2 warm-start weights")
         model.load_state_dict(checkpoint.state_dict, strict=True)
         model.set_stage(2)
         configure_miniwam_inference(model, config)
+        model.register_forward_hook(observe_losses)
 
     def save_checkpoint(*save_args, **kwargs):
         saved = original_save(*save_args, **kwargs)
@@ -126,6 +153,8 @@ def main():
     started = perf_counter()
     with (patch.object(trainer, "initialize_stage2", load_stage2),
           patch.object(trainer, "DataLoader", make_loader),
+          patch.object(trainer, "get_lr_scheduler", make_lr_scheduler),
+          patch.object(torch.nn.utils, "clip_grad_norm_", clip_grad_norm),
           patch.object(trainer, "save_checkpoint", save_checkpoint)):
         trainer.train(trainer_args, config, runtime)
     metadata = json.loads((args.output / "latest/metadata.json").read_text())

@@ -27,12 +27,23 @@ def main(model, root, expected, task_ids):
             if len(trials) != expected:
                 raise ValueError(f"Expected {expected} trials for task {task}, got {len(trials)}")
             for start, success in enumerate(trials):
+                episodes = profile.get("episodes", {} if model == "miniwam" else [])
+                episode = (episodes.get(str(start)) if model == "miniwam"
+                           else episodes[start] if start < len(episodes) else None)
+                timing = episode if episode is not None else profile
                 config_rows.append({
                     "policy": model, "denoising_steps": steps, "k": 10, "action_ffn_quant": "none",
                     "suite": "libero_object", "task_id": task, "init_state_index": start, "success": int(success),
-                    "prediction_median_ms": profile.get("median_prediction_ms_after_first"),
-                    "profile_scope": "this task, pooled predictions from current invocation",
+                    "episode_steps": timing.get("steps"),
+                    "episode_wall_seconds": timing.get("wall_seconds"),
+                    "prediction_count": timing.get("prediction_count"),
+                    "first_prediction_ms": timing.get("first_prediction_ms"),
+                    "prediction_median_ms": timing.get("median_prediction_ms_after_first"),
+                    "prediction_p95_ms": timing.get("p95_prediction_ms_after_first"),
+                    "profile_scope": "episode; peak VRAM is task-level" if episode is not None else "task-level only",
                     "peak_torch_allocated_mib": profile.get("peak_torch_allocated_mib"),
+                    "peak_torch_reserved_mib": profile.get("peak_torch_reserved_mib"),
+                    "gpu": profile.get("gpu"),
                     "env_seed": start if model == "smolvla" else 0,
                     "policy_seed": 0 if model == "smolvla" else 42,
                 })

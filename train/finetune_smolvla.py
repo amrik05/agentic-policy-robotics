@@ -11,6 +11,7 @@ from time import perf_counter
 from unittest.mock import patch
 
 from train.finetune_miniwam import code_revision
+from train.metrics import TrainingMetrics
 from train.schedule_shift import smolvla_schedule
 
 
@@ -72,7 +73,16 @@ def main():
             if batch_cache is None:
                 batch_cache = batch
             batch = batch_cache
-        return original_update(metrics, policy, batch, *positional, **kwargs)
+        optimizer = positional[0]
+        lr = optimizer.param_groups[0]["lr"]
+        tracker, details = original_update(metrics, policy, batch, *positional, **kwargs)
+        losses = {"total": tracker.loss.val}
+        losses.update({key: value for key, value in (details or {}).items()
+                       if key != "total" and "loss" in key and isinstance(value, (float, int))})
+        run_metrics.observe(losses)
+        if kwargs["accelerator"].sync_gradients:
+            run_metrics.log_update(lr=lr, grad_norm=tracker.grad_norm.val)
+        return tracker, details
 
     start_step = 0
     if args.resume:
@@ -104,6 +114,7 @@ def main():
         if args.dataset_root:
             flags.append(f"--dataset.root={args.dataset_root}")
 
+    run_metrics = TrainingMetrics(args.output, start_step, "smolvla", record)
     started = perf_counter()
     with (patch.object(sys, "argv", [sys.argv[0], *flags]),
           patch.object(VLAFlowMatching, "sample_time", schedule.smolvla_sampler()),

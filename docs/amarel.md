@@ -32,3 +32,9 @@ Check `squeue -u "$USER"` while jobs run. Use `sacct -j JOB_ID --format=JobID,St
 Stage training data in scratch after the training recipe is known. Use the same dataset revision, update budget, and random seeds for the stock control and candidate post-training jobs. Submit them after the smoke and review their first batch before scaling up.
 
 See the [high-noise training recipe](high-noise.md) for the two policy launchers and the five-job generator.
+
+## Check access and capacity before scaling
+
+From the login node, run `bash scripts/amarel/status.sh` in the release. It queries GPU nodes, your jobs and Slurm associations, the shared GPU QoS, and scratch filesystem capacity. Filesystem capacity is distinct from an individual quota. The shared `gpu` QoS is documented as one GPU in use per user. Verify account-specific limits before planning concurrency.
+
+Start with one L40S per job and measure the 200-update runs. Use gradient accumulation to hold effective batch size fixed. If your allocation permits concurrency, parallelize independent schedule runs after the smoke passes. Keep each job's logs and output directory separate.

@@ -28,3 +28,9 @@ Both launchers use BF16 autocast. SmolVLA keeps the released freeze flags, inclu
 Generate the five Amarel scripts with `python train/plan_amarel.py --release CLUSTER_RELEASE --outputs CLUSTER_OUTPUTS --jobs jobs --smolvla-rate RATE --miniwam-rate RATE`. Supply measured optimizer updates per second from the 200-update runs. Each script requests one GPU and 1.5× estimated wall time, rounded up to the next minute. The launchers look for the latest saved checkpoint on rerun.
 
 After approval and completion of the full training jobs, `python scripts/push_ckpt.py MODEL SCHEDULE RUN_DIR --namespace YOUR_HF_NAMESPACE` publishes the 2,000-update checkpoints and final checkpoint as version tags in a private model repository. Model cards include data and checkpoint provenance. The upload selects the model and inference metadata. Keep optimizer state and the upstream prompt cache in your run storage.
+
+## Metrics to keep
+
+- `training_metrics.jsonl` records per-optimizer-update loss, loss components, learning rate, gradient norm, elapsed time, and peak PyTorch VRAM. Each restart appends a new attempt ID and its starting update. Use the attempt IDs to distinguish work replayed from an older checkpoint.
+- `throughput.json` records completed optimizer updates and end-to-end updates per second. Use the 200-update run for the Slurm budget and retain the Slurm job ID, GPU type, code commit, and checkpoint metadata.
+- Quick eval writes per-start success, episode steps and wall time, prediction count, first/median/p95 prediction latency, and task-level peak VRAM to CSV. It prints Wilson 95% intervals. Recovered trials without an episode profile use the available task-level metrics.

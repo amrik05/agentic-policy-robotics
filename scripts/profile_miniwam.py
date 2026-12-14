@@ -2,7 +2,6 @@
 
 import json
 import os
-import statistics
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +11,7 @@ from unittest.mock import patch
 import torch
 
 from action_ffn_quant import quantize_action_ffns
+from eval_metrics import prediction_metrics
 
 
 def save_rollout_atomically(save_video, rollout_dir, *args, **kwargs):
@@ -33,9 +33,11 @@ def main():
     original_process = evaluator.process_observation
     original_infer = evaluator.MiniWAM.infer
     original_save = evaluator.save_rollout_video
+    original_episode = evaluator.run_single_episode
     quantization = None
     start = None
     durations = []
+    episodes = {}
 
     def load_policy(*args, **kwargs):
         nonlocal quantization
@@ -63,11 +65,23 @@ def main():
     def save_video(rollout_dir, *args, **kwargs):
         return save_rollout_atomically(original_save, rollout_dir, *args, **kwargs)
 
+    def timed_episode(**kwargs):
+        first = len(durations)
+        started = perf_counter()
+        success, frames = original_episode(**kwargs)
+        episodes[kwargs["episode_idx"]] = {
+            "steps": len(frames),
+            "wall_seconds": perf_counter() - started,
+            **prediction_metrics(durations[first:]),
+        }
+        return success, frames
+
     with (
         patch.object(evaluator, "load_policy", load_policy),
         patch.object(evaluator, "process_observation", process_observation),
         patch.object(evaluator.MiniWAM, "infer", infer),
         patch.object(evaluator, "save_rollout_video", save_video),
+        patch.object(evaluator, "run_single_episode", timed_episode),
     ):
         evaluator.main()
 
@@ -75,11 +89,10 @@ def main():
         "gpu": torch.cuda.get_device_name(),
         "torch": torch.__version__,
         "quantization": quantization,
-        "prediction_count": len(durations),
+        "episodes": episodes,
+        **prediction_metrics(durations),
         "peak_torch_allocated_mib": torch.cuda.max_memory_allocated() / 2**20,
         "peak_torch_reserved_mib": torch.cuda.max_memory_reserved() / 2**20,
-        "first_prediction_ms": durations[0] if durations else None,
-        "median_prediction_ms_after_first": statistics.median(durations[1:]) if len(durations) > 1 else None,
     }
     print("MINIWAM_PROFILE " + json.dumps(metrics), flush=True)
 
