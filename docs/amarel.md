@@ -1,0 +1,32 @@
+# SmolVLA on Amarel
+
+Keep releases, environments, weights, and outputs in `/scratch/$USER/agentic-policy-robotics`. Ship a private source archive from WSL so cluster jobs can start from an exact commit with no GitHub credentials. Save the output of `git rev-parse HEAD` as `SOURCE_COMMIT` in the unpacked release.
+
+## Smoke sequence
+
+Run these from the Amarel login node after transferring a release. Put the `uv` executable on PATH before submitting setup.
+
+```bash
+project="/scratch/$USER/agentic-policy-robotics"
+release="$project/releases/COMMIT"
+mkdir -p "$project/logs" "$project/runs"
+
+sbatch --time=00:05:00 --output="$project/logs/%x-%j.log" \
+    "$release/scripts/amarel/gpu.sbatch" "$release" probe
+
+sbatch --output="$project/logs/%x-%j.log" \
+    "$release/scripts/amarel/prepare.sbatch" "$release"
+```
+
+The GPU probe prints the node, visible GPU, and NVIDIA driver. The CPU job builds the pinned Python 3.12 and PyTorch environment. After setup completes, download the public checkpoint and LIBERO assets from the login node:
+
+```bash
+cd "$release"
+bash scripts/setup.sh --assets
+sbatch --output="$project/logs/%x-%j.log" \
+    "$release/scripts/amarel/gpu.sbatch" "$release" smoke "$project/runs/smolvla-smoke"
+```
+
+Check `squeue -u "$USER"` while jobs run. Use `sacct -j JOB_ID --format=JobID,State,ExitCode,Elapsed,NodeList` afterward. A completed smoke should produce `eval_info.json` and a CUDA profile with three action predictions. The short episode checks the runtime and rendering. Use a fresh output directory if rerunning with different settings.
+
+Stage training data in scratch after the training recipe is known. Use the same dataset revision, update budget, and random seeds for the stock control and candidate post-training jobs. Submit them after the smoke and review their first batch before scaling up.
