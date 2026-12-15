@@ -7,12 +7,15 @@ Designed for serial CUDA evaluation with one environment at a time.
 import json
 import os
 import sys
+from contextlib import nullcontext
 from functools import wraps
+from pathlib import Path
 from time import perf_counter
 from unittest.mock import patch
 
 import torch
 
+from lerobot.configs.parser import parse_arg
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 from lerobot.scripts import lerobot_eval
 from action_ffn_quant import quantize_action_ffns
@@ -59,7 +62,15 @@ def main():
             })
         return result
 
-    with (patch.object(SmolVLAPolicy, "_get_action_chunk", timed_get_chunk),
+    policy_factory = nullcontext()
+    model_path = parse_arg("policy.path")
+    if model_path and (Path(model_path) / "mamba.json").is_file():
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from train.mamba_smolvla import use_mamba_policy
+
+        policy_factory = use_mamba_policy()
+
+    with (policy_factory, patch.object(SmolVLAPolicy, "_get_action_chunk", timed_get_chunk),
           patch.object(lerobot_eval, "rollout", timed_rollout)):
         lerobot_eval.main()
 

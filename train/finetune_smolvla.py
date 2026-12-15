@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+from contextlib import nullcontext
 from copy import copy
 from dataclasses import asdict
 from pathlib import Path
@@ -21,13 +22,27 @@ def main():
     parser.add_argument("--parent", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dataset-root", type=Path)
-    parser.add_argument("--steps", type=int, default=10000)
+    parser.add_argument("--steps", type=int)
+    parser.add_argument("--mamba-study", choices=("dense", "mamba"),
+                        help="Use the matched 16-layer, stock-noise Mamba study recipe")
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--global-batch", type=int, default=64)
     parser.add_argument("--save-every", type=int, default=2000)
     parser.add_argument("--resume", type=Path, help="Path to a checkpoint's pretrained_model directory")
     parser.add_argument("--overfit-one-batch", action="store_true")
     args = parser.parse_args()
+    study = args.mamba_study is not None
+    planned_updates, warmup, learning_rate = (30000, 1000, 1e-4) if study else (10000, 500, 3e-5)
+    if args.steps is None:
+        args.steps = planned_updates
+    if study and (args.schedule != "control" or args.global_batch != 64):
+        parser.error("The Mamba study uses the stock Beta schedule and global batch 64")
+    if study:
+        config = json.loads((args.parent / "config.json").read_text())
+        if config["num_vlm_layers"] != 16 or tuple(config["resize_imgs_with_padding"]) != (512, 512):
+            parser.error("The Mamba study requires the released 16-layer SmolVLA with 512px preprocessing")
+        if (args.parent / "mamba.json").exists():
+            parser.error("Pass the dense released parent and specify trained weights with --resume")
     if min(args.steps, args.batch, args.global_batch, args.save_every) <= 0 or args.global_batch % args.batch:
         parser.error("Use positive counts and a microbatch that divides the global batch")
     if int(os.environ.get("WORLD_SIZE", "1")) != 1:
@@ -42,12 +57,20 @@ def main():
     grad_accum = args.global_batch // args.batch
     record = {
         **asdict(schedule), "schedule": args.schedule,
-        "parent": "HuggingFaceVLA/smolvla_libero@6721902bc4d61e50a3bfdb11dfb4cb626f05d102",
-        "git_commit": code_revision(), "learning_rate": 3e-5,
+        "parent": ("lerobot/smolvla_libero@1611e7bf8e0769ca05e39c7604fdee32a96dd82d" if study else
+                   "HuggingFaceVLA/smolvla_libero@6721902bc4d61e50a3bfdb11dfb4cb626f05d102"),
+        "git_commit": code_revision(), "learning_rate": learning_rate,
         "overfit_one_batch": args.overfit_one_batch,
         "microbatch": args.batch, "global_batch": args.global_batch,
         "gradient_accumulation": grad_accum,
     }
+    policy_factory = nullcontext()
+    if study:
+        record.update(architecture=args.mamba_study, planned_updates=planned_updates, warmup_updates=warmup)
+    if args.mamba_study == "mamba":
+        from train.mamba_smolvla import use_mamba_policy
+
+        policy_factory = use_mamba_policy()
     original_save = lerobot_train.save_checkpoint
     original_update = lerobot_train.update_policy
     original_optimizer = lerobot_train.make_optimizer_and_scheduler
@@ -64,7 +87,7 @@ def main():
     def make_optimizer_and_scheduler(config, policy):
         # LeRobot counts data-loader microsteps. LR advances on optimizer updates.
         scheduler_config = copy(config)
-        scheduler_config.steps = 10000
+        scheduler_config.steps = planned_updates
         return original_optimizer(scheduler_config, policy)
 
     def update_policy(metrics, policy, batch, *positional, **kwargs):
@@ -98,7 +121,9 @@ def main():
         if trainer_step != microstep or microstep != start_step * grad_accum or scheduler_step != start_step:
             parser.error("Checkpoint trainer, scheduler, and optimizer update counts disagree")
         if saved != record:
-            parser.error("Resume requires the same schedule and source commit")
+            parser.error("Resume requires the same schedule, architecture, and source commit")
+        if (args.resume / "mamba.json").is_file() != (args.mamba_study == "mamba"):
+            parser.error("Checkpoint mixer metadata disagrees with the selected architecture")
         flags = [f"--config_path={args.resume / 'train_config.json'}", "--resume=true",
                  f"--output_dir={args.output}", f"--steps={args.steps * grad_accum}",
                  f"--save_freq={args.save_every * grad_accum}"]
@@ -111,20 +136,26 @@ def main():
             "--dataset.revision=a1aaacb7f6cd6ee5fb43120f673cebb0cfea7dd4",
             "--dataset.video_backend=pyav", "--policy.device=cuda",
             "--policy.freeze_vision_encoder=true", "--policy.train_expert_only=true",
-            "--policy.train_state_proj=true", "--policy.push_to_hub=false",
-            "--policy.optimizer_lr=3e-5", "--policy.scheduler_warmup_steps=500",
-            "--policy.scheduler_decay_steps=10000", "--accelerator.mixed_precision=bf16",
+            f"--policy.train_state_proj={str(not study).lower()}", "--policy.push_to_hub=false",
+            f"--policy.optimizer_lr={learning_rate}", f"--policy.scheduler_warmup_steps={warmup}",
+            f"--policy.scheduler_decay_steps={planned_updates}", "--accelerator.mixed_precision=bf16",
             f"--batch_size={args.batch}",
             f"--accelerator.gradient_accumulation.steps={grad_accum}",
             "--seed=42", f"--steps={args.steps * grad_accum}", f"--log_freq={10 * grad_accum}",
             f"--save_freq={args.save_every * grad_accum}", "--env_eval_freq=0",
         ]
+        if study:
+            flags.extend([
+                "--policy.optimizer_betas=[0.9,0.95]", "--policy.scheduler_decay_lr=2.5e-6",
+                '--rename_map={"observation.images.image":"observation.images.camera1",'
+                '"observation.images.image2":"observation.images.camera2"}',
+            ])
         if args.dataset_root:
             flags.append(f"--dataset.root={args.dataset_root}")
 
     run_metrics = TrainingMetrics(args.output, start_step, "smolvla", record)
     started = perf_counter()
-    with (patch.object(sys, "argv", [sys.argv[0], *flags]),
+    with (policy_factory, patch.object(sys, "argv", [sys.argv[0], *flags]),
           patch.object(VLAFlowMatching, "sample_time", schedule.smolvla_sampler()),
           patch.object(lerobot_train, "make_optimizer_and_scheduler", make_optimizer_and_scheduler),
           patch.object(lerobot_train, "save_checkpoint", save_checkpoint),

@@ -1,14 +1,14 @@
 """Write one row per finished episode using the existing pilot CSV schema."""
 
+import argparse
 import csv
 import json
-import sys
 from pathlib import Path
 
 from summarize_miniwam import wilson
 
 
-def main(model, root, expected, task_ids):
+def main(model, root, expected, task_ids, execution_steps):
     rows = []
     for config_dir in sorted(root.glob("steps-*")):
         steps = int(config_dir.name.removeprefix("steps-"))
@@ -32,7 +32,7 @@ def main(model, root, expected, task_ids):
                            else episodes[start] if start < len(episodes) else None)
                 timing = episode if episode is not None else profile
                 config_rows.append({
-                    "policy": model, "denoising_steps": steps, "k": 10, "action_ffn_quant": "none",
+                    "policy": model, "denoising_steps": steps, "k": execution_steps, "action_ffn_quant": "none",
                     "suite": "libero_object", "task_id": task, "init_state_index": start, "success": int(success),
                     "episode_steps": timing.get("steps"),
                     "episode_wall_seconds": timing.get("wall_seconds"),
@@ -62,5 +62,11 @@ def main(model, root, expected, task_ids):
 
 
 if __name__ == "__main__":
-    policy, path, expected, *tasks = sys.argv[1:]
-    main(policy, Path(path), int(expected), [int(task) for task in tasks])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("policy", choices=("smolvla", "miniwam"))
+    parser.add_argument("path", type=Path)
+    parser.add_argument("expected", type=int)
+    parser.add_argument("tasks", nargs="+", type=int)
+    parser.add_argument("--execution-steps", type=int, default=10)
+    args = parser.parse_args()
+    main(args.policy, args.path, args.expected, args.tasks, args.execution_steps)
