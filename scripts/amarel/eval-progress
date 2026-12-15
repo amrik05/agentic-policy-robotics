@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+p=/scratch/aak301/agentic-policy-robotics
+logs="$p/logs/full-high-noise-eval"
+manifest="$logs/jobs.tsv"
+ids=$(cut -f2 "$manifest" | paste -sd, -)
+date
+squeue -j "$ids" -o '%i %j %t %M %R'
+sacct -X -j "$ids" -n -P -o JobID,JobName%24,State,Elapsed,ExitCode
+while IFS=$'\t' read -r name id; do
+    printf '\n%s (%s)\n' "$name" "$id"
+    log="$logs/$name-$id.log"
+    if [[ -s "$log" ]]; then tail -n 4 "$log"; fi
+    csv="$p/evals/full-high-noise-object-v1/$name/episodes.csv"
+    if [[ -s "$csv" ]]; then printf 'Episode CSV: %s\n' "$csv"; fi
+done < "$manifest"
+export_id_path="$logs/export-job.txt"
+if [[ -s "$export_id_path" ]]; then
+    printf '\nResults export\n'
+    sacct -X -j "$(cat "$export_id_path")" -n -P -o JobID,State,Elapsed,ExitCode
+fi
+summary="$p/exports/full-high-noise-object-v1/matched-success.csv"
+if [[ -s "$summary" ]]; then cat "$summary"; fi

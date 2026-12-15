@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec bash "/scratch/aak301/agentic-policy-robotics/releases/fadbe18c204a12afe8d0fade3b154542fd000bc1/scripts/amarel/full-progress.sh" "/scratch/aak301/agentic-policy-robotics"

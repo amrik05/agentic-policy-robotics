@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -u
+p=/scratch/aak301/agentic-policy-robotics
+"$p/bin/smolvla-progress"
+show_updates() {
+    python3 - "$1" "$2" <<'PY'
+import json, statistics, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+last = None
+updates = []
+if path.is_file():
+    for line in path.read_text().splitlines():
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if row["event"] == "start":
+            last = row
+            updates = []
+        elif row["event"] == "update":
+            updates.append(row)
+if updates:
+    update = updates[-1]
+    loss = update["losses"].get("loss_total", update["losses"].get("total"))
+    print("job={} resumed_from={} update={}/{} loss={:.4f} LR={:.3g} peak_reserved={:.0f} MiB"
+          .format(last["job_id"], last["start_update"], update["step"], sys.argv[2],
+                  loss, update["lr"], update["peak_reserved_mib"]))
+    if len(updates) > 1:
+        recent = [row["update_seconds"] for row in updates[max(1, len(updates)-20):]]
+        print("Recent median {:.2f} seconds/update".format(statistics.median(recent)))
+PY
+}
+printf '\nSmolVLA one-batch overfit\n'
+show_updates "$p/runs/smolvla-control-overfit/training_metrics.jsonl" 300
+printf '\nMiniWAM\n'
+prep=$(cat "$p/logs/miniwam-prepare-job.txt")
+smoke=$(cut -d= -f2 "$p/logs/miniwam-smoke-job.txt")
+jobs=("$prep" "$smoke")
+if [[ -s "$p/logs/miniwam-followup-jobs.txt" ]]; then
+    mapfile -t extra < <(cut -d= -f2 "$p/logs/miniwam-followup-jobs.txt")
+    jobs+=("${extra[@]}")
+fi
+ids="$(IFS=,; printf '%s' "${jobs[*]}")"
+squeue -j "$ids" -o '%i %j %t %M %l %R'
+sacct -X -j "$ids" -n -P -o JobID,State,ExitCode,Elapsed,NodeList
+for ((i=${#jobs[@]}-1; i>=0; i--)); do
+    log="$p/logs/miniwam-${jobs[i]}.log"
+    if [[ -s "$log" ]]; then
+        printf '\nLatest MiniWAM log (%s)\n' "${jobs[i]}"
+        tail -c 8000 "$log" | tr '\r' '\n' | tail -5 | cut -c1-280
+        break
+    fi
+done
+out="$p/runs/miniwam-control-smoke-$smoke"
+show_updates "$out/training_metrics.jsonl" 200
+if [[ -s "$out/eval-200/episodes.csv" ]]; then
+    awk -F, 'NR>1{success+=$8} END{printf "MiniWAM LIBERO-Object rollout smoke: %d/%d successes\n", success, NR-1}' "$out/eval-200/episodes.csv"
+fi
+if [[ -s "$p/runs/miniwam-control-overfit/training_metrics.jsonl" ]]; then
+    printf '\nMiniWAM one-batch overfit\n'
+    show_updates "$p/runs/miniwam-control-overfit/training_metrics.jsonl" 300
+fi

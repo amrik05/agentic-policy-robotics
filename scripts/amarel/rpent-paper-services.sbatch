@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+project=$1
+root="$project/runs/rpent-paper-$SLURM_JOB_ID"
+source="$project/releases/RPent-cfd6a3a"
+venv="$project/envs/rpent-cfd6a3a"
+py="$venv/bin/python"
+models="$project/checkpoints/rpent-e63e22a"
+mkdir -p "$root/matplotlib"
+cd "$source"
+export PYTHONPATH="$source" PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
+export LIBERO_CONFIG_PATH="$project/cache/rpent-paper-libero-config"
+export LIBERO_TYPE=pro LIBERO_PERTURBATION=swap MUJOCO_GL=egl PYOPENGL_PLATFORM=egl
+export MPLCONFIGDIR="$root/matplotlib" HF_HOME="$project/cache/hf-rpent"
+export OPENPI_DATA_HOME="$project/cache/openpi-rpent"
+export SAM3_CHECKPOINT_PATH="$models/sam3/sam3.pt"
+export PI05_CHECKPOINT_PATH="$models/pi05"
+printf 'job=%s node=%s commit=%s CUDA_VISIBLE_DEVICES=%s\n' "$SLURM_JOB_ID" "$(hostname)" "$(cat SOURCE_COMMIT)" "$CUDA_VISIBLE_DEVICES"
+nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv
+"$py" - <<'PY'
+import sysconfig
+from pathlib import Path
+macro = Path(sysconfig.get_path("purelib")) / "robosuite" / "macros_private.py"
+if macro.parent.is_dir() and not macro.exists():
+    macro.write_text("from robosuite import macros as _macros\n_macros.FILE_LOGGING_LEVEL = None\n")
+PY
+
+env_pid=
+vla_pid=
+sam_pid=
+cleanup() {
+  for pid in "$env_pid" "$vla_pid" "$sam_pid"; do
+    if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi
+  done
+}
+trap cleanup EXIT
+
+"$py" -m robots.libero.vla_server --port 0 >"$root/pi05.log" 2>&1 &
+vla_pid=$!
+"$py" -m robots.libero.sam3_server --port 0 >"$root/sam3.log" 2>&1 &
+sam_pid=$!
+
+for seed in {1..10}; do
+  episode="$root/seed-$(printf '%02d' "$seed")"
+  mkdir "$episode"
+  "$py" -m robots.libero.env_server --suite libero_object_swap --task 2 --seed "$seed"     --max-episode-steps 10000 --port 0 >"$episode/env.log" 2>&1 &
+  env_pid=$!
+  for poll in {1..180}; do
+    if ! kill -0 "$env_pid" "$sam_pid" "$vla_pid" 2>/dev/null; then
+      tail -n 45 "$episode/env.log" "$root/pi05.log" "$root/sam3.log"
+      exit 1
+    fi
+    if grep -q '^RPC server listening on' "$episode/env.log" &&
+       grep -q '^RPC server listening on' "$root/pi05.log" &&
+       grep -q '^RPC server listening on' "$root/sam3.log"; then
+      awk '/^RPC server listening on/{print FILENAME, $NF}' "$episode/env.log" "$root/pi05.log" "$root/sam3.log" >"$episode/endpoints.tmp"
+      mv "$episode/endpoints.tmp" "$episode/endpoints.txt"
+      printf 'seed=%s ready\n' "$seed"
+      break
+    fi
+    sleep 5
+  done
+  test -s "$episode/endpoints.txt"
+  while [[ ! -e "$episode/client-done" ]]; do
+    kill -0 "$env_pid" "$sam_pid" "$vla_pid"
+    sleep 3
+  done
+  kill "$env_pid" 2>/dev/null || true
+  wait "$env_pid" 2>/dev/null || true
+  env_pid=
+done

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -u
+p=/scratch/aak301/agentic-policy-robotics
+manifest="$p/logs/training-smoke-job-ids.txt"
+output="$p/runs/smolvla-control-training-smoke"
+date
+printf '\nSmoke jobs\n'
+sed -nE 's/^([a-z_]+_job)=([0-9]+).*/\1=\2/p' "$manifest"
+mapfile -t jobs < <(sed -nE 's/^[a-z_]+_job=([0-9]+).*/\1/p' "$manifest")
+ids="$(IFS=,; printf '%s' "${jobs[*]}")"
+printf '\nSlurm queue\n'
+squeue -j "$ids" -o '%i %t %M %l %R'
+printf '\nJob accounting\n'
+sacct -X -j "$ids" -n -P -o JobID,State,ExitCode,Elapsed,NodeList
+for ((i=${#jobs[@]}-1; i>=0; i--)); do
+    log="$p/logs/smolvla-train-${jobs[i]}.log"
+    if [[ -s "$log" ]]; then
+        printf '\nLatest job output (%s)\n' "${jobs[i]}"
+        tr '\r' '\n' < "$log" | tail -8
+        break
+    fi
+done
+python3 - "$output" <<'PY'
+import csv
+import json
+import statistics
+import sys
+from pathlib import Path
+
+output = Path(sys.argv[1])
+path = output / "training_metrics.jsonl"
+if path.is_file():
+    rows = []
+    for line in path.read_text().splitlines():
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    if rows:
+        start = next(item for item in reversed(rows) if item["event"] == "start")
+        updates = [item for item in rows if item["event"] == "update" and item["attempt"] == start["attempt"]]
+        if updates:
+            last = updates[-1]
+            print(f"\nTraining on {start['gpu']}, job {start['job_id']} (started at update {start['start_update']})")
+            print("update={} loss={} LR={:.3g} peak allocated={:.0f} MiB / reserved={:.0f} MiB"
+                  .format(last["step"], last["losses"].get("total", "nonfinite"), last["lr"],
+                          last["peak_allocated_mib"], last["peak_reserved_mib"]))
+            if len(updates) > 1:
+                median = statistics.median(item["update_seconds"] for item in updates[max(1, len(updates)-20):])
+                print(f"Recent median {median:.2f} seconds/update")
+timing = output / "throughput.json"
+if timing.is_file():
+    print("\nLast completed training invocation")
+    print(timing.read_text().strip())
+eval_csv = output / "eval-200/episodes.csv"
+if eval_csv.is_file():
+    with eval_csv.open() as handle:
+        episodes = list(csv.DictReader(handle))
+    print(f"\nLIBERO-Object rollout smoke: {sum(int(row['success']) for row in episodes)}/{len(episodes)} successes")
+PY

@@ -1,0 +1,87 @@
+--- a/robots/libero/tools.py
++++ b/robots/libero/tools.py
+@@ -148,7 +148,9 @@
+             "libero_terminated": self.env.terminated or self.env.truncated,
+         }
+ 
+-    def _vlm_chunk(self, instruction: str, *, raw_obs: dict | None = None):
++    def _vlm_chunk(self, instruction: str, *,
++                   raw_obs: dict | None = None,
++                   target_xy: list[float] | None = None):
+         """Predict and execute one action chunk with a request-local instruction."""
+         self._check_cancelled()
+         capturing = isinstance(self.env, CapturingEnvClient)
+@@ -158,6 +160,40 @@
+         prediction = self.env.prediction(instruction) if capturing else nullcontext()
+         with prediction:
+             actions = self.model.predict(policy_obs, options={"mode": "eval"})
++
++            if target_xy is not None:
++                target = np.asarray(target_xy, dtype=np.float32)
++                actions = np.asarray(actions, dtype=np.float32)
++
++                if target.shape != (2,) or not np.isfinite(target).all():
++                    raise ValueError("Expected finite world-frame target X/Y")
++
++                if actions.ndim != 2 or actions.shape[1] != 7:
++                    raise ValueError(f"Unexpected action shape: {actions.shape}")
++
++                for native in actions:
++                    action = native.copy()
++
++                    # Guide approach while fingers remain open.
++                    # Preserve learned Z, rotation, and gripper actions.
++                    if self._last_obs_gripper >= 0.06:
++                        error = target - self._last_obs_eef_pos[:2]
++
++                        if np.linalg.norm(error) > 0.005:
++                            action[:2] = np.clip(
++                                8.0 * error, -0.20, 0.20
++                            )
++                        else:
++                            action[:2] = 0.0
++
++                    self._step_env(
++                        self.env.validate_action(action.tolist())
++                    )
++
++                    if self.env.terminated or self.env.truncated:
++                        break
++
++                return self._last_obs
+             self._check_cancelled()
+             all_frames = self._recording
+             chunk_obs, *_ = self.env.chunk_step(
+@@ -216,10 +252,14 @@
+         gripper_closed_thresh: float = 0.06,
+         gripper_open_thresh: float = 0.0,
+         descent_thresh: float = 0.1,
++        target_xy: list[float] | None = None,
+     ) -> ToolResult:
+         """Pi0.5 closed-loop pick. Use it for the grasp; YOU then do every move_to and release. Use modest max_chunks and verify the grasp from EEF lift, gripper closure, and available images.
+ 
+         Args:
++            target_xy: World-frame X/Y coordinates of the
++                desired grasp point, obtained using SAM3 and depth
++                localization. Supply this for geometric assistance.
+             prompt: Pi0 prompt (e.g. 'pick up the akita black bowl').
+             max_chunks: Action-chunk budget (default 24)
+             lift_thresh: EEF post-descent ascent threshold for success, m (default 0.05)
+@@ -228,6 +268,8 @@
+             descent_thresh: Required descent before lift detection, m (default 0.10)
+         """
+         instr = prompt
++        if target_xy is not None:
++            gripper_open_thresh = max(gripper_open_thresh, 0.005)
+         start_z = self._last_obs_eef_z
+         peak_z = start_z
+         min_z = start_z
+@@ -242,7 +284,7 @@
+         chunks_used = 0
+ 
+         for c in range(max_chunks):
+-            self._vlm_chunk(instr)
++            self._vlm_chunk(instr, target_xy=target_xy)
+             chunks_used = c + 1
+             z = self._last_obs_eef_z
+             grip = self._last_obs_gripper
