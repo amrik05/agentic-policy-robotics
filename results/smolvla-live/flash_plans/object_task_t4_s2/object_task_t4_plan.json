@@ -1,0 +1,272 @@
+{
+  "task": "object/task_t4",
+  "language": "pick up the milk and place it in the basket",
+  "source": {
+    "cell": "object_task_t4_s2",
+    "audit": "../eval2/flash_audits/object_task_t4_s2.json",
+    "recipe": "../eval2/live-65326358/episode/object_task_t4_s2_recipe.jsonl"
+  },
+  "goal_graph": {
+    "language": "pick up the milk and place it in the basket",
+    "entities": [
+      "milk",
+      "basket"
+    ],
+    "goals": [
+      {
+        "predicate": "in",
+        "subject": "milk",
+        "object": "basket"
+      }
+    ]
+  },
+  "plan": [
+    {
+      "action": "segment",
+      "arguments": {
+        "camera": "agentview",
+        "prompt": "milk carton"
+      }
+    },
+    {
+      "action": "segment",
+      "arguments": {
+        "camera": "agentview",
+        "prompt": "the woven basket with white liner"
+      }
+    },
+    {
+      "action": "pi0_pick",
+      "arguments": {
+        "prompt": "pick up the milk",
+        "max_chunks": 24,
+        "gripper_open_thresh": 0.01,
+        "lift_thresh": 0.035,
+        "descent_thresh": 0.065
+      }
+    },
+    {
+      "action": "segment",
+      "arguments": {
+        "camera": "agentview",
+        "prompt": "basket"
+      }
+    },
+    {
+      "action": "move_to",
+      "arguments": {
+        "xyz": [
+          -0.08,
+          0.08,
+          0.2
+        ],
+        "max_steps": 100,
+        "gripper": 1,
+        "step_clip": 0.025,
+        "tol": 0.012,
+        "action_scale": 0.05
+      },
+      "anchor": "the milk",
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "anchor_distance": 0.0
+    },
+    {
+      "action": "segment",
+      "arguments": {
+        "camera": "agentview",
+        "prompt": "milk carton"
+      }
+    },
+    {
+      "action": "move_to",
+      "arguments": {
+        "xyz": [
+          -0.1714,
+          -0.0786,
+          0.2
+        ],
+        "max_steps": 100,
+        "gripper": 1,
+        "step_clip": 0.025,
+        "tol": 0.012,
+        "action_scale": 0.05
+      },
+      "anchor": "the milk",
+      "offset": [
+        -0.0914,
+        -0.1586
+      ],
+      "anchor_distance": 0.1831
+    },
+    {
+      "action": "set_gripper",
+      "arguments": {
+        "gripper": -1,
+        "steps": 5
+      }
+    },
+    {
+      "action": "move_to",
+      "arguments": {
+        "xyz": [
+          -0.1756,
+          -0.0738,
+          0.28
+        ],
+        "max_steps": 80,
+        "gripper": 1,
+        "step_clip": 0.025,
+        "tol": 0.012,
+        "action_scale": 0.05
+      },
+      "anchor": "the milk",
+      "offset": [
+        -0.0956,
+        -0.1538
+      ],
+      "anchor_distance": 0.1811
+    },
+    {
+      "action": "set_gripper",
+      "arguments": {
+        "gripper": 1,
+        "steps": 5
+      }
+    },
+    {
+      "action": "move_to",
+      "arguments": {
+        "xyz": [
+          -0.1767,
+          -0.0738,
+          0.11
+        ],
+        "max_steps": 80,
+        "gripper": -1,
+        "step_clip": 0.025,
+        "tol": 0.012,
+        "action_scale": 0.05
+      },
+      "anchor": "the milk",
+      "offset": [
+        -0.0967,
+        -0.1538
+      ],
+      "anchor_distance": 0.1817
+    },
+    {
+      "action": "set_gripper",
+      "arguments": {
+        "gripper": 1,
+        "steps": 5
+      }
+    },
+    {
+      "action": "set_gripper",
+      "arguments": {
+        "gripper": 1,
+        "steps": 8
+      }
+    },
+    {
+      "action": "move_to",
+      "arguments": {
+        "xyz": [
+          -0.176,
+          -0.0748,
+          0.22
+        ],
+        "max_steps": 80,
+        "gripper": 1,
+        "step_clip": 0.025,
+        "tol": 0.012,
+        "action_scale": 0.05
+      },
+      "anchor": "the milk",
+      "offset": [
+        -0.096,
+        -0.1548
+      ],
+      "anchor_distance": 0.1822
+    },
+    {
+      "action": "segment",
+      "arguments": {
+        "camera": "agentview",
+        "prompt": "basket"
+      }
+    },
+    {
+      "action": "move_to",
+      "arguments": {
+        "xyz": [
+          -0.05,
+          0.1,
+          0.23
+        ],
+        "max_steps": 90,
+        "gripper": 1,
+        "step_clip": 0.025,
+        "tol": 0.012,
+        "action_scale": 0.05
+      },
+      "anchor": "the milk",
+      "offset": [
+        0.03,
+        0.02
+      ],
+      "anchor_distance": 0.0361
+    },
+    {
+      "action": "move_to",
+      "arguments": {
+        "xyz": [
+          0.08,
+          0.251,
+          0.3
+        ],
+        "max_steps": 90,
+        "gripper": 1,
+        "step_clip": 0.025,
+        "tol": 0.012,
+        "action_scale": 0.05
+      },
+      "anchor": "the inside of the basket",
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "anchor_distance": 0.0
+    },
+    {
+      "action": "move_to",
+      "arguments": {
+        "xyz": [
+          0.08,
+          0.251,
+          0.12
+        ],
+        "max_steps": 80,
+        "gripper": 1,
+        "step_clip": 0.025,
+        "tol": 0.012,
+        "action_scale": 0.05
+      },
+      "anchor": "the inside of the basket",
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "anchor_distance": 0.0
+    },
+    {
+      "action": "release",
+      "arguments": {
+        "max_steps": 20
+      }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "task": "object/task_t4",
+  "language": "pick up the milk and place it in the basket",
+  "source": {
+    "cell": "object_task_t4_s1",
+    "audit": "../eval2/flash_audits/object_task_t4_s1.json",
+    "recipe": "../eval2/live-65327300/episode/object_task_t4_s1_recipe.jsonl"
+  },
+  "anchors": [
+    {
+      "phrase": "the milk",
+      "locator": "molmo",
+      "camera": "agentview",
+      "score": null,
+      "readings": [
+        [
+          -0.19941382110118866,
+          -0.06418789178133011,
+          0.0
+        ]
+      ],
+      "median_xy": [
+        -0.19941382110118866,
+        -0.06418789178133011
+      ],
+      "z_top": 0.0,
+      "z_span": 0.0
+    },
+    {
+      "phrase": "the inside of the basket",
+      "locator": "molmo",
+      "camera": "agentview",
+      "score": null,
+      "readings": [
+        [
+          -0.0050048828125,
+          0.2462158203125,
+          0.0
+        ]
+      ],
+      "median_xy": [
+        -0.0050048828125,
+        0.2462158203125
+      ],
+      "z_top": 0.0,
+      "z_span": 0.0
+    }
+  ],
+  "prompts_without_readings": []
+}

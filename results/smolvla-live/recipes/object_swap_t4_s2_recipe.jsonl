@@ -1,0 +1,25 @@
+{"action": "segment", "camera": "agentview", "prompt": "ketchup bottle"}
+{"action": "segment", "camera": "agentview", "prompt": "the woven basket with white liner"}
+{"action": "pi0_pick", "prompt": "pick up the ketchup", "max_chunks": 24, "gripper_open_thresh": 0.01, "lift_thresh": 0.035, "descent_thresh": 0.065}
+{"action": "segment", "camera": "agentview", "prompt": "orange ketchup bottle"}
+{"action": "segment", "camera": "agentview", "prompt": "woven basket opening"}
+{"action": "segment", "camera": "agentview", "prompt": "ketchup bottle"}
+{"action": "segment", "camera": "agentview", "prompt": "the woven basket with white liner"}
+{"action": "pi0_pick", "prompt": "pick up the orange tomato ketchup bottle at the front center", "max_chunks": 24, "gripper_open_thresh": 0.01, "lift_thresh": 0.035, "descent_thresh": 0.065}
+{"action": "release", "max_steps": 20}
+{"action": "segment", "camera": "agentview", "prompt": "red tomato ketchup bottle"}
+{"action": "segment", "camera": "agentview", "prompt": "ketchup bottle"}
+{"action": "segment", "camera": "agentview", "prompt": "the woven basket with white liner"}
+{"action": "pi0_pick", "prompt": "pick up the red tomato ketchup bottle with the ketchup label at the bottom center, not the BBQ sauce", "max_chunks": 24, "gripper_open_thresh": 0.01, "lift_thresh": 0.035, "descent_thresh": 0.065}
+{"action": "release", "max_steps": 20}
+{"action": "move_to", "xyz": [0.1674, 0.0292, 0.16], "max_steps": 80, "gripper": -1, "step_clip": 0.02, "tol": 0.01, "action_scale": 0.05}
+{"action": "segment", "camera": "agentview", "prompt": "ketchup bottle"}
+{"action": "segment", "camera": "agentview", "prompt": "the woven basket with white liner"}
+{"action": "pi0_pick", "prompt": "pick up the tomato ketchup bottle directly under the gripper", "max_chunks": 24, "gripper_open_thresh": 0.01, "lift_thresh": 0.035, "descent_thresh": 0.065}
+{"action": "move_to", "xyz": [0.1498, 0.0353, 0.09], "max_steps": 80, "gripper": 1, "step_clip": 0.015, "tol": 0.008, "action_scale": 0.05}
+{"action": "move_to", "xyz": [0.1531, 0.0363, 0.18], "max_steps": 60, "gripper": 1, "step_clip": 0.012, "tol": 0.008, "action_scale": 0.05}
+{"action": "move_to", "xyz": [0.1526, 0.0362, 0.2573], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.006, "action_scale": 0.05}
+{"action": "move_to", "xyz": [0.0617, 0.0617, 0.2573], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.006, "action_scale": 0.05}
+{"action": "move_to", "xyz": [0.0366, 0.1624, 0.2573], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.006, "action_scale": 0.05}
+{"action": "move_to", "xyz": [0.0154, 0.2631, 0.2573], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.006, "action_scale": 0.05}
+{"action": "move_to", "xyz": [0.0154, 0.2631, 0.1673], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.006, "action_scale": 0.05}

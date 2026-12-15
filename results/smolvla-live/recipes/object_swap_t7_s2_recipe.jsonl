@@ -1,0 +1,25 @@
+{"action": "segment", "camera": "agentview", "prompt": "milk carton"}
+{"action": "pi0_pick", "prompt": "pick up the milk", "max_chunks": 24, "gripper_open_thresh": 0.01, "lift_thresh": 0.035, "descent_thresh": 0.065}
+{"action": "segment", "camera": "agentview", "prompt": "milk carton"}
+{"action": "release", "max_steps": 20}
+{"action": "segment", "camera": "agentview", "prompt": "milk carton"}
+{"action": "segment", "camera": "agentview", "prompt": "the woven basket with white liner"}
+{"action": "pi0_pick", "prompt": "pick up the red milk carton standing upright on the table", "max_chunks": 24, "gripper_open_thresh": 0.01, "lift_thresh": 0.035, "descent_thresh": 0.065}
+{"action": "segment", "camera": "agentview", "prompt": "basket opening"}
+{"action": "move_to", "xyz": [-0.0508, -0.1083, 0.18], "max_steps": 80, "gripper": 1, "step_clip": 0.025, "tol": 0.012, "action_scale": 0.05}
+{"action": "segment", "camera": "agentview", "prompt": "milk carton"}
+{"action": "segment", "camera": "agentview", "prompt": "the woven basket with white liner"}
+{"action": "pi0_pick", "prompt": "pick up the red milk carton directly under the gripper", "max_chunks": 24, "gripper_open_thresh": 0.01, "lift_thresh": 0.035, "descent_thresh": 0.065}
+{"action": "set_gripper", "gripper": -1, "steps": 5}
+{"action": "move_to", "xyz": [0.046, 0.07, 0.27], "max_steps": 80, "gripper": -1, "step_clip": 0.025, "tol": 0.012, "action_scale": 0.05}
+{"action": "move_to", "xyz": [0.046, -0.104, 0.27], "max_steps": 80, "gripper": -1, "step_clip": 0.025, "tol": 0.012, "action_scale": 0.05}
+{"action": "segment", "camera": "agentview", "prompt": "milk carton"}
+{"action": "segment", "camera": "agentview", "prompt": "the woven basket with white liner"}
+{"action": "pi0_pick", "prompt": "pick up the milk carton under the gripper", "max_chunks": 24, "gripper_open_thresh": 0.01, "lift_thresh": 0.035, "descent_thresh": 0.065}
+{"action": "move_to", "xyz": [0.04971056431531906, -0.10329755395650864, 0.2847705078125], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.005}
+{"action": "move_to", "xyz": [0.03770010928312938, 0.012067581216494247, 0.2847705078125], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.005}
+{"action": "move_to", "xyz": [0.02568965425093969, 0.12743271638949713, 0.2847705078125], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.005}
+{"action": "move_to", "xyz": [0.01367919921875, 0.2427978515625, 0.1947705078125], "max_steps": 80, "gripper": 1, "step_clip": 0.018, "tol": 0.005}
+{"action": "release", "max_steps": 25}
+{"action": "move_to", "xyz": [0.01367919921875, 0.2427978515625, 0.16], "max_steps": 80, "gripper": -1, "step_clip": 0.018, "tol": 0.005}
+{"action": "move_to", "xyz": [0.0146, 0.2463, 0.28], "max_steps": 40, "gripper": -1, "step_clip": 0.018, "tol": 0.005}

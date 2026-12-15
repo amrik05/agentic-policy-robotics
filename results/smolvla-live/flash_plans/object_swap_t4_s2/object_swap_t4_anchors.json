@@ -1,0 +1,31 @@
+{
+  "task": "object/swap_t4",
+  "language": "pick up the ketchup and place it in the basket",
+  "source": {
+    "cell": "object_swap_t4_s2",
+    "audit": "../eval2/flash_audits/object_swap_t4_s2.json",
+    "recipe": "../eval2/live-65328076/episode/object_swap_t4_s2_recipe.jsonl"
+  },
+  "anchors": [
+    {
+      "phrase": "the ketchup",
+      "locator": "molmo",
+      "camera": "agentview",
+      "score": null,
+      "readings": [
+        [
+          0.1674,
+          0.0292,
+          0.0
+        ]
+      ],
+      "median_xy": [
+        0.1674,
+        0.0292
+      ],
+      "z_top": 0.0,
+      "z_span": 0.0
+    }
+  ],
+  "prompts_without_readings": []
+}
