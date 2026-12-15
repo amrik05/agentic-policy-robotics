@@ -50,3 +50,25 @@ The wrapper defaults to the authors' release settings: 16 predicted actions, 10 
 - Match MiniWAM's own preprocessing and action units. The release rotates raw LIBERO cameras once and resizes them to 224×224, uses eight proprioceptive values, and denormalizes seven action values with its saved statistics and gripper convention. Check chunk values on the same inputs and fixed policy noise before testing closed-loop behavior. The SmolVLA processors use their own checkpoint statistics and camera contract.
 
 The wrapper runs the standalone evaluator. The adapter can reuse the upstream policy loader and these contracts when the project adds RPent.
+
+## Action-only Mamba study
+
+The 12 action blocks each add a zero-initialized residual adapter after the mixed-attention residual and before cross-attention. Each adapter projects 768 channels to 256 and runs a shared Mamba-1 scan in both directions over the 16 action tokens. The two directions are summed before the output projection. The implementation uses the same PyTorch mixer as the SmolVLA study.
+
+The completed high-noise MiniWAM control updates the world and context branches too. The architecture study uses a separate dense control that freezes those branches in both arms. Both start independently from the released Stage-2 LIBERO checkpoint and use the cached Object and Spatial data, native action shift 5, LR `5e-5`, 250 warmup updates, effective batch 256, and seed 42. Full runs target 5,000 updates with a save every 1,000.
+
+For a local integration check from this project's root, use the MiniWAM Python environment:
+
+```bash
+python -m scripts.smoke_miniwam_mamba MINIWAM_ROOT RELEASED_LIBERO_CHECKPOINT
+```
+
+Use [the training job](../scripts/amarel/miniwam-mamba-study.sbatch) with arguments `PROJECT RELEASE {dense|mamba} RUN_DIR [UPDATES] [SAVE_EVERY]`. To test resume, first use `2 2`, then use `200 100` with the same run directory. Set `OVERFIT_ONE_BATCH=1` for a separate 300-update smoke. Check optimizer continuity and use the 200-update throughput to budget the 5,000-update runs.
+
+Use [the eval job](../scripts/amarel/miniwam-mamba-eval.sbatch) with arguments `PROJECT RELEASE CHECKPOINT OUTPUT`. Set `TASK_IDS="0 7" TRIALS=2 EVAL_HORIZONS=10` for the short rollout check and use an `afterok` dependency on the corresponding training job. The default sweep uses all 10 Object tasks, five starts per task, 20 denoising steps, and `k=5,10,16`.
+
+The eval saves executed controller actions and chunk boundaries per episode. Command jerk is the RMS magnitude of the second difference of the delta commands, in per-step units. Boundary jump is the mean magnitude of the first difference across chunk boundaries. Translation and rotation are reported separately and exclude gripper commands.
+
+For RPent's MiniWAM server, load either checkpoint through `policies.miniwam_mamba.load_miniwam_policy` with the repo and pinned MiniWAM checkout on the import path. The checkpoint's `config.yaml` carries the adapter metadata. Keep the existing camera, text-cache, and environment action adapters.
+
+After the full adapter run and verification, `python scripts/push_ckpt.py miniwam mamba RUN_DIR --namespace PRIVATE_NAMESPACE` uploads the 1,000-update saves and final checkpoint to `miniwam-libero-mamba` in that private namespace.

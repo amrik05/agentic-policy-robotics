@@ -8,7 +8,7 @@ from unittest.mock import patch
 import torch
 from torch import nn
 from transformers import MambaConfig
-from transformers.models.mamba.modeling_mamba import MambaMixer
+from policies.mamba_reference import ReferenceMambaMixer
 
 from lerobot.policies import factory
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
@@ -21,7 +21,7 @@ MAMBA_SETTINGS = {"architecture": "mamba-1", "expand": 1, "state_size": 16, "con
 MAMBA_SIDECAR = "mamba.json"
 
 
-class MambaTemporalMixer(MambaMixer):
+class MambaTemporalMixer(ReferenceMambaMixer):
     def __init__(self, config, layer_idx, projection_weight):
         super().__init__(config, layer_idx=layer_idx)
         self.to(device=projection_weight.device, dtype=projection_weight.dtype)

@@ -37,10 +37,16 @@ def main():
     parser.add_argument("--steps", type=int, default=5000)
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--global-batch", type=int, default=256)
-    parser.add_argument("--save-every", type=int, default=2000)
+    parser.add_argument("--save-every", type=int)
+    parser.add_argument("--action-study", choices=("dense", "mamba"),
+                        help="Freeze everything except the action expert in both study arms")
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--overfit-one-batch", action="store_true")
     args = parser.parse_args()
+    if args.save_every is None:
+        args.save_every = 1000 if args.action_study else 2000
+    if args.action_study and (args.schedule != "control" or args.global_batch != 256):
+        parser.error("The action study uses native shift 5 and global batch 256")
     if min(args.steps, args.batch, args.global_batch, args.save_every) <= 0 or args.global_batch % args.batch:
         parser.error("Use positive counts and a microbatch that divides the global batch")
     if int(os.environ.get("WORLD_SIZE", "1")) != 1:
@@ -89,6 +95,13 @@ def main():
         "git_commit": code_revision(),
         "overfit_one_batch": args.overfit_one_batch,
     }
+    if args.action_study:
+        config["post_training"]["action_study"] = args.action_study
+        config["post_training"]["trainable_scope"] = "action_expert"
+        from policies.miniwam_mamba import ADAPTER_CONFIG, freeze_for_action_training, install_action_adapter
+
+        if args.action_study == "mamba":
+            config["model"]["action_mamba_adapter"] = dict(ADAPTER_CONFIG)
     schedule_updates = 5000
     config["training"].update(
         output_dir=str(args.output.resolve()), max_steps=args.steps,
@@ -109,6 +122,7 @@ def main():
             "max_steps": args.steps, "save_interval": args.save_every,
         }
         if (saved["model"]["action_scheduler"] != action
+                or saved["model"].get("action_mamba_adapter") != config["model"].get("action_mamba_adapter")
                 or saved.get("post_training") != config["post_training"]
                 or saved["data"]["features_root"] != args.features
                 or resumed_training != config["training"]):
@@ -143,6 +157,10 @@ def main():
             raise ValueError("Expected Stage-2 warm-start weights")
         model.load_state_dict(checkpoint.state_dict, strict=True)
         model.set_stage(2)
+        if args.action_study:
+            if args.action_study == "mamba":
+                install_action_adapter(model, config["model"]["action_mamba_adapter"])
+            freeze_for_action_training(model)
         configure_miniwam_inference(model, config)
         model.register_forward_hook(observe_losses)
 

@@ -23,25 +23,39 @@ def checkpoints(root, model):
                 **config["post_training"], "learning_rate": config["training"]["learning_rate"],
                 "action_scheduler": config["model"]["action_scheduler"],
                 "world_scheduler": config["model"]["world_scheduler"],
+                **({"action_mamba_adapter": config["model"]["action_mamba_adapter"]}
+                   if "action_mamba_adapter" in config["model"] else {}),
             }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", choices=("smolvla", "miniwam"))
-    parser.add_argument("schedule", choices=("control", "shift5", "shift8"))
+    parser.add_argument("schedule", choices=("control", "shift5", "shift8", "mamba"))
     parser.add_argument("run", type=Path)
     parser.add_argument("--namespace", required=True, help="Your private Hub namespace")
     args = parser.parse_args()
+    mamba = args.schedule == "mamba"
+    if mamba and args.model != "miniwam":
+        parser.error("The mamba upload preset is for the MiniWAM action adapter")
     items = sorted(checkpoints(args.run, args.model))
     if not items:
         parser.error("No trained checkpoints found")
     expected_final = 10000 if args.model == "smolvla" else 5000
     if items[-1][0] != expected_final:
         parser.error(f"Expected the final step {expected_final} before publishing")
-    selected = [item for item in items if item[0] % 2000 == 0 or item[0] == expected_final]
-    if any(metadata["schedule"] != args.schedule for _, _, metadata in selected):
+    cadence = 1000 if mamba else 2000
+    selected = [item for item in items if item[0] % cadence == 0 or item[0] == expected_final]
+    expected_schedule = "control" if mamba else args.schedule
+    if any(metadata["schedule"] != expected_schedule for _, _, metadata in selected):
         parser.error("Checkpoint schedules do not match the requested repository")
+    if mamba and any(
+        metadata.get("action_study") != "mamba" or not metadata.get("action_mamba_adapter")
+        for _, _, metadata in selected
+    ):
+        parser.error("Expected MiniWAM Mamba action-adapter checkpoints")
+    if not mamba and any(metadata.get("action_study") for _, _, metadata in selected):
+        parser.error("The action-study checkpoints require a distinct model repository")
     if any(metadata.get("overfit_one_batch") for _, _, metadata in selected):
         parser.error("Use a normal training run for publication")
     repo = f"{args.namespace}/{args.model}-libero-{args.schedule}"

@@ -5,6 +5,7 @@ import csv
 import json
 from pathlib import Path
 
+from action_metrics import MOTION_FIELDS
 from summarize_miniwam import wilson
 
 
@@ -12,6 +13,9 @@ def main(model, root, expected, task_ids, execution_steps):
     rows = []
     for config_dir in sorted(root.glob("steps-*")):
         steps = int(config_dir.name.removeprefix("steps-"))
+        recipe = config_dir / "recipe.txt"
+        if recipe.is_file() and f"k={execution_steps}" not in recipe.read_text().split():
+            raise ValueError(f"Execution horizon disagrees with {recipe}")
         config_rows = []
         for task in task_ids:
             log = config_dir / f"task-{task}.log"
@@ -46,6 +50,7 @@ def main(model, root, expected, task_ids, execution_steps):
                     "gpu": profile.get("gpu"),
                     "env_seed": start if model == "smolvla" else 0,
                     "policy_seed": 0 if model == "smolvla" else 42,
+                    **{field: episode.get(field) if episode is not None else None for field in MOTION_FIELDS},
                 })
         rows.extend(config_rows)
         count = len(config_rows)

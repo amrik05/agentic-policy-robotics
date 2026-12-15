@@ -4,13 +4,14 @@ import json
 import os
 import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 
 import torch
 
 from action_ffn_quant import quantize_action_ffns
+from action_metrics import MotionTrace, motion_metrics
 from eval_metrics import prediction_metrics
 
 
@@ -29,7 +30,8 @@ def main():
     sys.path.insert(0, str(root / "scripts" / "eval"))
     import eval_libero_miniwam as evaluator
 
-    original_load = evaluator.load_policy
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from policies.miniwam_mamba import load_miniwam_policy
     original_process = evaluator.process_observation
     original_infer = evaluator.MiniWAM.infer
     original_save = evaluator.save_rollout_video
@@ -38,15 +40,12 @@ def main():
     start = None
     durations = []
     episodes = {}
+    trace = None
+    record_motion = os.environ.get("MINIWAM_LOG_ACTIONS") == "1"
 
     def load_policy(*args, **kwargs):
         nonlocal quantization
-        policy = original_load(*args, **kwargs)
-        if "inference_shift" in policy.config["model"]["action_scheduler"]:
-            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-            from train.schedule_shift import configure_miniwam_inference
-
-            configure_miniwam_inference(policy.model, policy.config)
+        policy = load_miniwam_policy(*args, **kwargs)
         quantization = quantize_action_ffns(policy.model.action_dit, "ffn")
         return policy
 
@@ -57,6 +56,8 @@ def main():
         return original_process(obs, device, dtype)
 
     def infer(model, **kwargs):
+        if trace is not None:
+            trace.chunk_starts.append(len(trace.actions))
         actions = original_infer(model, **kwargs)
         torch.cuda.synchronize(kwargs["z_t_main"].device)
         durations.append((perf_counter() - start) * 1000)
@@ -66,14 +67,33 @@ def main():
         return save_rollout_atomically(original_save, rollout_dir, *args, **kwargs)
 
     def timed_episode(**kwargs):
+        nonlocal trace
         first = len(durations)
         started = perf_counter()
-        success, frames = original_episode(**kwargs)
-        episodes[kwargs["episode_idx"]] = {
-            "steps": len(frames),
+        recording = MotionTrace(kwargs["env"]) if record_motion else None
+        if recording is not None:
+            kwargs["env"] = recording
+        trace = recording
+        try:
+            success, frames = original_episode(**kwargs)
+        finally:
+            trace = None
+        episode = {
+            "steps": len(frames) if recording is None else len(recording.actions),
             "wall_seconds": perf_counter() - started,
             **prediction_metrics(durations[first:]),
         }
+        index = kwargs["episode_idx"]
+        if recording is not None:
+            args = kwargs["args"]
+            output = Path(args.output_dir) / args.task_suite_name / f"task_{args.task_id}" / "actions"
+            output.mkdir(parents=True, exist_ok=True)
+            destination = output / f"episode_{index}.json"
+            with NamedTemporaryFile(mode="w", dir=output, delete=False) as temporary:
+                json.dump({"actions": recording.actions, "chunk_starts": recording.chunk_starts}, temporary)
+            Path(temporary.name).replace(destination)
+            episode.update(motion_metrics(recording.actions, recording.chunk_starts))
+        episodes[index] = episode
         return success, frames
 
     with (
